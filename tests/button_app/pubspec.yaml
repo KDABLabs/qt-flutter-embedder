@@ -1,0 +1,10 @@
+name: button_app
+description: "App used by tst_buttonclick"
+publish_to: 'none'
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  flutter:
+    sdk: flutter

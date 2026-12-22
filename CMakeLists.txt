@@ -89,15 +89,20 @@ target_include_directories(
          3rdparty/flutter/engine/src/flutter/shell/platform/common/client_wrapper/include/
          3rdparty/flutter/engine/src/flutter/..)
 
-add_executable(qtembedder main.cpp src/Embedder.cpp src/FlutterWindow.cpp
-                          src/3rdparty/flutter/glfw_shell.cpp)
+add_library(qtembedder_core STATIC src/Embedder.cpp src/FlutterWindow.cpp
+                                   src/3rdparty/flutter/glfw_shell.cpp)
 
-target_link_libraries(qtembedder Qt6::Widgets Qt6::OpenGL Qt6::GuiPrivate
-                      ${FLUTTER_ENGINE_LIBRARY} flutter_common_client_wrapper)
+target_include_directories(qtembedder_core PUBLIC src)
+target_link_libraries(
+  qtembedder_core PUBLIC Qt6::Widgets Qt6::OpenGL Qt6::GuiPrivate
+                         ${FLUTTER_ENGINE_LIBRARY} flutter_common_client_wrapper)
 
 if(NOT APPLE)
-  target_link_libraries(qtembedder EGL)
+  target_link_libraries(qtembedder_core PUBLIC EGL)
 endif()
+
+add_executable(qtembedder main.cpp)
+target_link_libraries(qtembedder qtembedder_core)
 
 target_compile_definitions(qtembedder
                            PRIVATE FLUTTER_ICUDTL_DIR="${CMAKE_BINARY_DIR}")
@@ -123,7 +128,7 @@ else()
 endif()
 
 if(QT_EMBEDDER_AOT)
-  target_compile_definitions(qtembedder PRIVATE FLUTTER_AOT)
+  target_compile_definitions(qtembedder_core PRIVATE FLUTTER_AOT)
 endif()
 
 add_custom_target(
@@ -135,3 +140,8 @@ add_custom_target(
 )
 
 add_dependencies(qtembedder flutter_precache)
+
+if(DEVELOPER_BUILD AND NOT QT_EMBEDDER_AOT)
+  enable_testing()
+  add_subdirectory(tests)
+endif()
