@@ -22,6 +22,9 @@ set(CMAKE_AUTORCC ON)
 set(CMAKE_INCLUDE_CURRENT_DIRS ON)
 
 find_package(Qt6 6.6 NO_MODULE REQUIRED COMPONENTS Widgets OpenGL)
+if(Qt6_VERSION VERSION_GREATER_EQUAL 6.10)
+  find_package(Qt6 NO_MODULE REQUIRED COMPONENTS GuiPrivate)
+endif()
 
 if(MSVC)
   # Windows is not tested, this probably doesn't work
