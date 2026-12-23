@@ -57,7 +57,8 @@ protected:
 
     void mouseMoveEvent(QMouseEvent *ev) override;
 
-    void sendMouseEventToFlutter(QMouseEvent *ev);
+    void wheelEvent(QWheelEvent *ev) override;
+
     void sendKeyEventToFlutter(QKeyEvent *ev);
 
     void focusOutEvent(QFocusEvent *ev) override;
@@ -88,7 +89,6 @@ private:
     Embedder &m_embedder;
     const FlutterViewId m_id;
     bool m_closed = false;
-    bool m_pointerDown = false;
     QHash<quint64, quint64> m_pressedKeys; // physical to logical
     QQueue<PendingInput> m_pendingInput;
     bool m_waitingForKeyReply = false;

@@ -42,6 +42,14 @@ public:
         QString character;
     };
 
+    struct Pointer
+    {
+        QString type;
+        FlutterViewId view;
+        QPointF pos;
+        QList<double> values;
+    };
+
     struct NativeKey
     {
         int qtKey;
@@ -92,6 +100,23 @@ public:
                 m_texts[QString::fromStdString(std::get<std::string>(args[0]))] = {
                     QString::fromStdString(std::get<std::string>(args[1])), number(2), number(3), number(4), number(5)
                 };
+                result->Success();
+                return;
+            }
+
+            if (call.method_name() == "pointer") {
+                const auto &args = std::get<flutter::EncodableList>(*call.arguments());
+                QList<double> values;
+                for (const auto &value : std::get<flutter::EncodableList>(args[2]))
+                    values << std::get<double>(value);
+                const QPointF pos(values.takeFirst(), values.takeFirst());
+                m_pointers << Pointer { QString::fromStdString(std::get<std::string>(args[0])), args[1].LongValue(), pos, values };
+                result->Success();
+                return;
+            }
+
+            if (call.method_name() == "scrollOffset") {
+                m_scrollOffset = std::get<double>(*call.arguments());
                 result->Success();
                 return;
             }
@@ -177,6 +202,33 @@ public:
         return m_texts.value(names[int(field)] + QString::number(id));
     }
 
+    /// The pointer events with the given types, or all of them
+    QList<Pointer> pointers(const QStringList &types = {}) const
+    {
+        QList<Pointer> result;
+        for (const auto &pointer : m_pointers) {
+            if (types.isEmpty() || types.contains(pointer.type))
+                result << pointer;
+        }
+        return result;
+    }
+
+    void resetPointers()
+    {
+        m_pointers.clear();
+    }
+
+    /// How much the list at the bottom is scrolled
+    double scrollOffset() const
+    {
+        return m_scrollOffset;
+    }
+
+    static QPoint listCenter(const QWindow &window)
+    {
+        return { window.width() / 2, window.height() - 50 };
+    }
+
     QStringList submitted() const
     {
         return m_submitted;
@@ -220,6 +272,8 @@ private:
     QHash<QString, Text> m_texts;
     QStringList m_submitted;
     QStringList m_deltas;
+    QList<Pointer> m_pointers;
+    double m_scrollOffset = 0;
 };
 
 /// For QCOMPARE

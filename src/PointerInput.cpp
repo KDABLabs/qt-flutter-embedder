@@ -1,0 +1,245 @@
+/*
+  This file is part of qt-flutter-embedder.
+
+  SPDX-FileCopyrightText: 2026 Klarälvdalens Datakonsult AB, a KDAB Group company <info@kdab.com>
+  Author: Sérgio Martins <sergio.martins@kdab.com>
+
+  SPDX-License-Identifier: GPL-3.0-only
+
+  Contact KDAB at <info@kdab.com> for commercial licensing options.
+*/
+
+#include "PointerInput.h"
+#include "Embedder.h"
+#include "FlutterWindow.h"
+
+#include <QMouseEvent>
+#include <QNativeGestureEvent>
+#include <QWheelEvent>
+#include <QtMath>
+
+using namespace KDAB;
+
+static constexpr int32_t s_mouseDevice = 0;
+static constexpr int32_t s_trackpadDevice = 1;
+
+// In logical pixels. Same as Flutter's GTK embedder, which took it from Chromium.
+static constexpr double s_pixelsPerWheelStep = 53;
+
+static QPointF wheelPixels(const QWheelEvent &ev)
+{
+    if (ev.angleDelta().isNull())
+        return ev.pixelDelta();
+
+    return QPointF(ev.angleDelta()) / QWheelEvent::DefaultDeltasPerStep * s_pixelsPerWheelStep;
+}
+
+PointerInput::PointerInput(Embedder &embedder)
+    : m_embedder(embedder)
+{
+}
+
+void PointerInput::handleMouseEvent(const FlutterWindow &window, const QMouseEvent &ev)
+{
+    const bool isPress = ev.type() == QEvent::MouseButtonPress;
+    const bool isRelease = ev.type() == QEvent::MouseButtonRelease;
+
+    // The press was lost, or went to another window
+    if (isRelease && !(m_mouse && m_mouse->view == window.id() && m_mouse->down))
+        return;
+
+    addMouse(window, ev.position());
+    m_mouse->pos = ev.position() * window.devicePixelRatio();
+
+    const bool wasDown = m_mouse->down;
+    const bool isDown = ev.buttons() != Qt::NoButton && (wasDown || isPress);
+    m_mouse->down = isDown;
+
+    // Only the first press and the last release are kDown and kUp
+    FlutterPointerEvent event = mouseEvent(wasDown && isDown ? kMove
+                                               : wasDown     ? kUp
+                                               : isDown      ? kDown
+                                                             : kHover);
+
+    // Both use the same bits
+    static_assert(int(Qt::LeftButton) == kFlutterPointerButtonMousePrimary);
+    static_assert(int(Qt::RightButton) == kFlutterPointerButtonMouseSecondary);
+    static_assert(int(Qt::MiddleButton) == kFlutterPointerButtonMouseMiddle);
+    static_assert(int(Qt::BackButton) == kFlutterPointerButtonMouseBack);
+    static_assert(int(Qt::ForwardButton) == kFlutterPointerButtonMouseForward);
+    event.buttons = isDown ? ev.buttons().toInt() : 0;
+    send(event);
+
+    if (!isDown && m_mouse->left)
+        removeMouse();
+}
+
+void PointerInput::handleWheelEvent(const FlutterWindow &window, const QWheelEvent &ev)
+{
+    // Only trackpads have phases, and not on X11, where they scroll like a wheel
+    switch (ev.phase()) {
+    case Qt::NoScrollPhase:
+        break;
+    case Qt::ScrollBegin:
+        startPanZoom(window, ev.position());
+        [[fallthrough]];
+    case Qt::ScrollUpdate: {
+        const QPointF delta = ev.pixelDelta().isNull() ? wheelPixels(ev) : QPointF(ev.pixelDelta());
+        if (delta.isNull())
+            return;
+        startPanZoom(window, ev.position());
+        m_panZoom->pan += delta * window.devicePixelRatio();
+        updatePanZoom();
+        return;
+    }
+    case Qt::ScrollMomentum: // Flutter does its own when the gesture ends
+    case Qt::ScrollEnd:
+        endPanZoom();
+        return;
+    }
+
+    const QPointF delta = wheelPixels(ev) * window.devicePixelRatio();
+    if (delta.isNull())
+        return;
+
+    addMouse(window, ev.position());
+    m_mouse->pos = ev.position() * window.devicePixelRatio();
+
+    // Flutter's deltas are how much to advance the scroll offset, so have the opposite sign
+    FlutterPointerEvent event = mouseEvent(m_mouse->down ? kMove : kHover);
+    event.signal_kind = kFlutterPointerSignalKindScroll;
+    event.scroll_delta_x = -delta.x();
+    event.scroll_delta_y = -delta.y();
+    send(event);
+}
+
+void PointerInput::handleGestureEvent(const FlutterWindow &window, const QNativeGestureEvent &ev)
+{
+    switch (ev.gestureType()) {
+    case Qt::BeginNativeGesture:
+        startPanZoom(window, ev.position());
+        return;
+    case Qt::EndNativeGesture:
+        endPanZoom();
+        return;
+    case Qt::ZoomNativeGesture:
+        startPanZoom(window, ev.position());
+        m_panZoom->scale *= 1 + ev.value();
+        break;
+    case Qt::RotateNativeGesture:
+        startPanZoom(window, ev.position());
+        m_panZoom->rotation += qDegreesToRadians(ev.value());
+        break;
+    case Qt::PanNativeGesture:
+        startPanZoom(window, ev.position());
+        m_panZoom->pan += ev.delta() * window.devicePixelRatio();
+        break;
+    default:
+        return;
+    }
+
+    updatePanZoom();
+}
+
+void PointerInput::handleEnter(const FlutterWindow &window, QPointF pos)
+{
+    addMouse(window, pos);
+}
+
+void PointerInput::handleLeave(const FlutterWindow &window)
+{
+    if (m_panZoom && m_panZoom->view == window.id())
+        endPanZoom();
+
+    // The enter of the next window can come first
+    if (!m_mouse || m_mouse->view != window.id())
+        return;
+
+    // Removing it would cancel the drag
+    if (m_mouse->down)
+        m_mouse->left = true;
+    else
+        removeMouse();
+}
+
+void PointerInput::addMouse(const FlutterWindow &window, QPointF pos)
+{
+    if (m_mouse && m_mouse->view == window.id()) {
+        m_mouse->left = m_mouse->left && m_mouse->down;
+        return;
+    }
+
+    // If it's still in another view, the engine removes it from there
+    m_mouse = Mouse { .view = window.id(), .pos = pos * window.devicePixelRatio() };
+    send(mouseEvent(kAdd));
+}
+
+void PointerInput::removeMouse()
+{
+    send(mouseEvent(kRemove));
+    m_mouse.reset();
+}
+
+void PointerInput::startPanZoom(const FlutterWindow &window, QPointF pos)
+{
+    if (m_panZoom && m_panZoom->view == window.id())
+        return;
+
+    endPanZoom();
+    m_panZoom = PanZoom { .view = window.id(), .pos = pos * window.devicePixelRatio() };
+    send(panZoomEvent(kAdd));
+    send(panZoomEvent(kPanZoomStart));
+}
+
+void PointerInput::updatePanZoom()
+{
+    send(panZoomEvent(kPanZoomUpdate));
+}
+
+void PointerInput::endPanZoom()
+{
+    if (!m_panZoom)
+        return;
+
+    send(panZoomEvent(kPanZoomEnd));
+    send(panZoomEvent(kRemove));
+    m_panZoom.reset();
+}
+
+FlutterPointerEvent PointerInput::mouseEvent(FlutterPointerPhase phase) const
+{
+    FlutterPointerEvent event = {};
+    event.struct_size = sizeof(event);
+    event.phase = phase;
+    event.timestamp = Embedder::timestamp();
+    event.device = s_mouseDevice;
+    event.device_kind = kFlutterPointerDeviceKindMouse;
+    event.view_id = m_mouse->view;
+    event.x = m_mouse->pos.x();
+    event.y = m_mouse->pos.y();
+    return event;
+}
+
+FlutterPointerEvent PointerInput::panZoomEvent(FlutterPointerPhase phase) const
+{
+    FlutterPointerEvent event = {};
+    event.struct_size = sizeof(event);
+    event.phase = phase;
+    event.timestamp = Embedder::timestamp();
+    event.device = s_trackpadDevice;
+    event.device_kind = kFlutterPointerDeviceKindTrackpad;
+    event.view_id = m_panZoom->view;
+    event.x = m_panZoom->pos.x();
+    event.y = m_panZoom->pos.y();
+    event.pan_x = m_panZoom->pan.x();
+    event.pan_y = m_panZoom->pan.y();
+    event.scale = m_panZoom->scale;
+    event.rotation = m_panZoom->rotation;
+    return event;
+}
+
+void PointerInput::send(const FlutterPointerEvent &event)
+{
+    if (m_embedder.engine())
+        FlutterEngineSendPointerEvent(m_embedder.engine(), &event, 1);
+}

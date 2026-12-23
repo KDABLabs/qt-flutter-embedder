@@ -22,10 +22,10 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | ID | Feature | Status | Notes | Tests |
 |---|---|---|---|---|
 | INPUT-001 | Left mouse click | done | - | `tests/tst_buttonclick.cpp` |
-| INPUT-002 | Mouse hover and drag | todo | - | - |
+| INPUT-002 | Mouse hover and drag | done | - | `tests/tst_pointer.cpp` |
 | INPUT-003 | Right, middle, back and forward buttons | done | - | `tests/tst_buttonclick.cpp` |
-| INPUT-004 | Scroll wheel and trackpad | todo | - | - |
-| INPUT-005 | Pointer enter and leave | todo | - | - |
+| INPUT-004 | Scroll wheel and trackpad, with pinch and rotation | done | On X11 trackpads scroll like a wheel, as Qt has no phases there. Not tested with a real trackpad | `tests/tst_pointer.cpp` |
+| INPUT-005 | Pointer enter and leave | done | - | `tests/tst_pointer.cpp` |
 | INPUT-006 | Touch and stylus | todo | - | - |
 | INPUT-007 | Keyboard | done | Only has key tables for Linux | `tests/tst_keyboard.cpp` |
 | INPUT-008 | Text input and IME (`flutter/textinput`) | done | Real input methods are INPUT-012 to INPUT-014 | `tests/tst_textinput.cpp` |

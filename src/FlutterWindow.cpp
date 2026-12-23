@@ -11,6 +11,7 @@
 
 #include "FlutterWindow.h"
 #include "Embedder.h"
+#include "PointerInput.h"
 #include "TextInput.h"
 #include "3rdparty/flutter/key_mapping.h"
 #include "binary_messenger_impl.h"
@@ -32,12 +33,6 @@ static FlutterViewId s_nextId = 0;
 // Flutter has a range of key ids for each platform, these are for keys missing from its tables
 static constexpr quint64 s_gtkPlane = 0x1500000000;
 static constexpr quint64 s_qtPlane = 0x1900000000; // Not used by Flutter
-
-/// In microseconds, while the engine clock is in nanoseconds
-static size_t engineTimestamp()
-{
-    return size_t(FlutterEngineGetCurrentTime() / 1000);
-}
 
 static quint64 physicalKey(QKeyEvent *ev)
 {
@@ -102,7 +97,8 @@ FlutterWindow::FlutterWindow(Embedder &embedder)
 
 bool FlutterWindow::event(QEvent *ev)
 {
-    if (ev->type() == QEvent::InputMethodQuery) {
+    switch (ev->type()) {
+    case QEvent::InputMethodQuery: {
         auto queryEvent = static_cast<QInputMethodQueryEvent *>(ev);
         const auto queries = queryEvent->queries();
         for (uint bit = 1; bit; bit <<= 1) {
@@ -113,13 +109,23 @@ bool FlutterWindow::event(QEvent *ev)
         queryEvent->accept();
         return true;
     }
-
-    if (ev->type() == QEvent::InputMethod) {
+    case QEvent::InputMethod:
         // Queued, so it doesn't overtake the text of the previous keys
         if (!m_embedder.m_textInput->isResetting())
             enqueueInput({ .inputMethodEvent = std::shared_ptr<QInputMethodEvent>(static_cast<QInputMethodEvent *>(ev)->clone()) });
         ev->accept();
         return true;
+    case QEvent::Enter:
+        m_embedder.m_pointerInput->handleEnter(*this, static_cast<QEnterEvent *>(ev)->position());
+        break;
+    case QEvent::Leave:
+        m_embedder.m_pointerInput->handleLeave(*this);
+        break;
+    case QEvent::NativeGesture:
+        m_embedder.m_pointerInput->handleGestureEvent(*this, *static_cast<QNativeGestureEvent *>(ev));
+        return true;
+    default:
+        break;
     }
 
     return QWindow::event(ev);
@@ -173,12 +179,12 @@ void FlutterWindow::keyReleaseEvent(QKeyEvent *ev)
 
 void FlutterWindow::mousePressEvent(QMouseEvent *ev)
 {
-    sendMouseEventToFlutter(ev);
+    m_embedder.m_pointerInput->handleMouseEvent(*this, *ev);
 }
 
 void FlutterWindow::mouseReleaseEvent(QMouseEvent *ev)
 {
-    sendMouseEventToFlutter(ev);
+    m_embedder.m_pointerInput->handleMouseEvent(*this, *ev);
 }
 
 void FlutterWindow::mouseDoubleClickEvent(QMouseEvent *)
@@ -188,42 +194,12 @@ void FlutterWindow::mouseDoubleClickEvent(QMouseEvent *)
 
 void FlutterWindow::mouseMoveEvent(QMouseEvent *ev)
 {
+    m_embedder.m_pointerInput->handleMouseEvent(*this, *ev);
 }
 
-void FlutterWindow::sendMouseEventToFlutter(QMouseEvent *ev)
+void FlutterWindow::wheelEvent(QWheelEvent *ev)
 {
-    const bool wasDown = m_pointerDown;
-    m_pointerDown = ev->buttons() != Qt::NoButton;
-    if (!wasDown && !m_pointerDown)
-        return;
-
-    FlutterPointerEvent event = {};
-    event.struct_size = sizeof(event);
-
-    // The engine aborts on kDown if already down. Only the first press and the last release change phase.
-    if (wasDown && m_pointerDown)
-        event.phase = FlutterPointerPhase::kMove;
-    else
-        event.phase = m_pointerDown ? FlutterPointerPhase::kDown : FlutterPointerPhase::kUp;
-
-    // Both use the same bits
-    static_assert(int(Qt::LeftButton) == kFlutterPointerButtonMousePrimary);
-    static_assert(int(Qt::RightButton) == kFlutterPointerButtonMouseSecondary);
-    static_assert(int(Qt::MiddleButton) == kFlutterPointerButtonMouseMiddle);
-    static_assert(int(Qt::BackButton) == kFlutterPointerButtonMouseBack);
-    static_assert(int(Qt::ForwardButton) == kFlutterPointerButtonMouseForward);
-    event.device_kind = kFlutterPointerDeviceKindMouse;
-    event.buttons = ev->buttons().toInt();
-
-    // flutter needs the event in physical pixels
-    const QPoint pos = ev->pos();
-    event.x = pos.x() * devicePixelRatio();
-    event.y = pos.y() * devicePixelRatio();
-
-    event.view_id = m_id;
-
-    event.timestamp = engineTimestamp();
-    FlutterEngineSendPointerEvent(m_embedder.engine(), &event, 1);
+    m_embedder.m_pointerInput->handleWheelEvent(*this, *ev);
 }
 
 void FlutterWindow::sendKeyEventToFlutter(QKeyEvent *ev)
@@ -258,7 +234,7 @@ void FlutterWindow::sendKeyEventToFlutter(QKeyEvent *ev)
                         : kFlutterKeyEventTypeDown,
         .physical = physical,
         .logical = logical,
-        .timestamp = engineTimestamp(),
+        .timestamp = Embedder::timestamp(),
         .qtKey = ev->key(),
         .modifiers = ev->modifiers(),
         .rawMessage = rawKeyMessage(ev, logical),
@@ -332,7 +308,7 @@ void FlutterWindow::focusOutEvent(QFocusEvent *ev)
         enqueueInput({ .type = kFlutterKeyEventTypeUp,
                        .physical = it.key(),
                        .logical = it.value(),
-                       .timestamp = engineTimestamp(),
+                       .timestamp = Embedder::timestamp(),
                        .synthesized = true });
     }
 

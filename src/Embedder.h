@@ -41,6 +41,7 @@ class BinaryMessenger;
 
 namespace KDAB {
 class FlutterWindow;
+class PointerInput;
 class TextInput;
 class Embedder
 {
@@ -104,6 +105,10 @@ public:
 
 private:
     friend class FlutterWindow;
+    friend class PointerInput;
+
+    /// The current time for Flutter's events, in microseconds
+    static size_t timestamp();
 
     /// Returns whether the close event should be accepted
     bool closeWindow(FlutterWindow &);
@@ -120,6 +125,7 @@ private:
     mutable QMutex m_windowsMutex; // windowForId() is called from the raster thread
 
     std::unique_ptr<TextInput> m_textInput;
+    std::unique_ptr<PointerInput> m_pointerInput;
     QObject m_taskContext; // Drops the pending engine tasks when destroyed
 
     Features m_features = {};

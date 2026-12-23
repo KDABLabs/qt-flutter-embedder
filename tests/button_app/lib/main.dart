@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -65,6 +66,14 @@ class _ButtonPageState extends State<ButtonPage> {
   void _report(String event) =>
       _channel.invokeMethod<void>(event, View.of(context).viewId);
 
+  void _reportPointer(String type, PointerEvent event,
+          [List<double> values = const []]) =>
+      _channel.invokeMethod<void>('pointer', [
+        type,
+        event.viewId,
+        [event.position.dx, event.position.dy, ...values],
+      ]);
+
   void _reportButtons(PointerEvent event) =>
       _channel.invokeMethod<void>('buttons', event.buttons);
 
@@ -76,37 +85,74 @@ class _ButtonPageState extends State<ButtonPage> {
             'pointerDown', event.timeStamp.inMicroseconds);
         _reportButtons(event);
       },
-      onPointerMove: _reportButtons,
+      onPointerMove: (event) {
+        _reportButtons(event);
+        _reportPointer('move', event);
+      },
       onPointerUp: _reportButtons,
-      child: Scaffold(
-        body: Stack(
-          children: [
-            const Align(
-              alignment: Alignment.topCenter,
-              child: SizedBox(
-                width: 300,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextInputField('single'),
-                    TextInputField('multiline', multiline: true),
-                    TextInputField('password', obscureText: true),
-                    DeltaField(),
-                  ],
+      onPointerHover: (event) => _reportPointer('hover', event),
+      onPointerPanZoomStart: (event) => _reportPointer('panZoomStart', event),
+      onPointerPanZoomUpdate: (event) => _reportPointer('panZoomUpdate', event,
+          [event.pan.dx, event.pan.dy, event.scale, event.rotation]),
+      onPointerPanZoomEnd: (event) => _reportPointer('panZoomEnd', event),
+      onPointerSignal: (event) {
+        if (event is PointerScrollEvent) {
+          _reportPointer(
+              'scroll', event, [event.scrollDelta.dx, event.scrollDelta.dy]);
+        }
+      },
+      child: MouseRegion(
+        onEnter: (event) => _reportPointer('enter', event),
+        onExit: (event) => _reportPointer('exit', event),
+        child: Scaffold(
+          body: Stack(
+            children: [
+              const Align(
+                alignment: Alignment.topCenter,
+                child: SizedBox(
+                  width: 300,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextInputField('single'),
+                      TextInputField('multiline', multiline: true),
+                      TextInputField('password', obscureText: true),
+                      DeltaField(),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            Center(
-              child: SizedBox(
-                width: 200,
-                height: 100,
-                child: ElevatedButton(
-                  onPressed: () => _report('clicked'),
-                  child: const Text('Click me'),
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: SizedBox(
+                  width: 300,
+                  height: 100,
+                  child: NotificationListener<ScrollUpdateNotification>(
+                    onNotification: (notification) {
+                      _channel.invokeMethod<void>(
+                          'scrollOffset', notification.metrics.pixels);
+                      return true;
+                    },
+                    child: ListView.builder(
+                      itemExtent: 20,
+                      itemCount: 1000,
+                      itemBuilder: (_, index) => Text('$index'),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ],
+              Center(
+                child: SizedBox(
+                  width: 200,
+                  height: 100,
+                  child: ElevatedButton(
+                    onPressed: () => _report('clicked'),
+                    child: const Text('Click me'),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -164,8 +210,8 @@ class _TextInputFieldState extends State<TextInputField> {
         maxLines: widget.multiline ? null : 1,
         expands: widget.multiline,
         decoration: const InputDecoration.collapsed(hintText: ''),
-        onSubmitted: (text) => _channel
-            .invokeMethod<void>('submitted', [widget.name, text]),
+        onSubmitted: (text) =>
+            _channel.invokeMethod<void>('submitted', [widget.name, text]),
       ),
     );
   }

@@ -11,6 +11,7 @@
 
 #include "Embedder.h"
 #include "FlutterWindow.h"
+#include "PointerInput.h"
 #include "TextInput.h"
 
 #include <QOpenGLContext>
@@ -66,6 +67,7 @@ Embedder::Embedder(Features features)
 
     m_state.binaryMessenger = new flutter::BinaryMessengerImpl(m_state.messenger.get());
     m_textInput = std::make_unique<TextInput>(*this);
+    m_pointerInput = std::make_unique<PointerInput>(*this);
 }
 
 Embedder::~Embedder()
@@ -75,6 +77,12 @@ Embedder::~Embedder()
 
     qDeleteAll(m_windows);
     delete m_offscreenSurface;
+}
+
+size_t Embedder::timestamp()
+{
+    // The engine clock is in nanoseconds
+    return size_t(FlutterEngineGetCurrentTime() / 1000);
 }
 
 _FlutterEngine *Embedder::engine() const
