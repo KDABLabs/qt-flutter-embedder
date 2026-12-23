@@ -85,3 +85,4 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | INFRA-007 | CI runs ctest | todo | - | - |
 | INFRA-008 | Test tags and this file agree | done | - | `tests/check_traceability.py` |
 | INFRA-009 | Tests check rendered pixels | todo | - | - |
+| INFRA-010 | `download_engine.sh` finds any release, not just the newest ones | todo | - | `tests/test_download_engine.sh` |

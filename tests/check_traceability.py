@@ -45,7 +45,8 @@ def read_table():
 
 def read_tags():
     tags = {}
-    for path in [*sorted((ROOT / "tests").glob("tst_*.cpp")), ROOT / "tests/check_traceability.py"]:
+    tests = ROOT / "tests"
+    for path in [*sorted(tests.glob("tst_*.cpp")), *sorted(tests.glob("test_*.sh")), tests / "check_traceability.py"]:
         name = path.relative_to(ROOT).as_posix()
         in_slots = False
         tagged = False
