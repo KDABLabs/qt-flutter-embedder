@@ -15,7 +15,6 @@
 #include <QClipboard>
 #include <QJsonObject>
 #include <QMimeData>
-#include <QTimer>
 
 using namespace KDAB;
 
@@ -135,7 +134,7 @@ private Q_SLOTS:
         m_app.invoke(s_platform, "System.exitApplication", QJsonObject { { "type", type }, { "exitCode", 7 } },
                      [result](const QJsonValue &value) { *result = value; });
 
-        QCOMPARE(exec(), exitCode);
+        QCOMPARE(execApp(), exitCode);
         QTRY_COMPARE(*result, QJsonObject({ { "response", response } }));
         QCOMPARE(m_app.exitRequests() - oldRequests, requests);
         QVERIFY(window().isVisible());
@@ -145,7 +144,33 @@ private Q_SLOTS:
     void navigatorPop()
     {
         m_app.invoke(s_platform, "SystemNavigator.pop", {});
-        QCOMPARE(exec(), 0);
+        QCOMPARE(execApp(), 0);
+    }
+
+    void quit_data()
+    {
+        QTest::addColumn<bool>("allow");
+        QTest::addColumn<int>("exitCode");
+
+        QTest::newRow("allowed") << true << 0;
+        QTest::newRow("vetoed") << false << s_stillRunning;
+    }
+
+    // DESK-001
+    void quit()
+    {
+        QFETCH(bool, allow);
+        QFETCH(int, exitCode);
+
+        const int oldRequests = m_app.exitRequests();
+        m_app.setAllowExit(allow);
+        QTimer::singleShot(0, qApp, &QCoreApplication::quit);
+
+        QEXPECT_FAIL("vetoed", "The app is not asked", Abort);
+        QCOMPARE(execApp(), exitCode);
+        QEXPECT_FAIL("allowed", "The app is not asked", Abort);
+        QCOMPARE(m_app.exitRequests(), oldRequests + 1);
+        QVERIFY(window().isVisible());
     }
 
     // DESK-001
@@ -167,24 +192,13 @@ private Q_SLOTS:
 
         m_app.setAllowExit(true);
         QTimer::singleShot(0, &window(), &QWindow::close);
-        QCOMPARE(exec(), 0);
+        QCOMPARE(execApp(), 0);
         QCOMPARE(m_app.exitRequests(), oldRequests + 2);
         QVERIFY(!m_app.embedder().engine());
         QVERIFY(!window().isVisible());
     }
 
 private:
-    static constexpr int s_stillRunning = 99;
-
-    /// Returns s_stillRunning if nothing exits the application
-    static int exec()
-    {
-        QTimer timeout;
-        timeout.callOnTimeout([] { QCoreApplication::exit(s_stillRunning); });
-        timeout.start(1500);
-        return QCoreApplication::exec();
-    }
-
     FlutterWindow &window() const
     {
         return m_app.embedder().mainWindow();

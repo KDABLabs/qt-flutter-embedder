@@ -160,6 +160,54 @@ private Q_SLOTS:
     }
 
     // API-005
+    // DESK-001
+    void hostRefusesToQuit()
+    {
+        struct StubbornHost : public Host
+        {
+            using Host::Host;
+            void closeEvent(QCloseEvent *ev) override
+            {
+                ev->setAccepted(canClose);
+            }
+            bool canClose = false;
+        };
+
+        StubbornHost host(window());
+        QVERIFY(host.showAndActivate());
+        verifyWorks(host);
+        const int oldRequests = m_app.exitRequests();
+
+        QTimer::singleShot(0, qApp, &QCoreApplication::quit);
+        QCOMPARE(execApp(), s_stillRunning);
+        QEXPECT_FAIL("", "The app is not asked", Abort);
+        QCOMPARE(m_app.exitRequests(), oldRequests + 1);
+        verifyWorks(host);
+
+        host.canClose = true;
+        QTimer::singleShot(0, qApp, &QCoreApplication::quit);
+        QCOMPARE(execApp(), 0);
+        QCOMPARE(m_app.exitRequests(), oldRequests + 2);
+    }
+
+    // API-005
+    // DESK-001
+    void closingTheHostQuits()
+    {
+        Host host(window());
+        QVERIFY(host.showAndActivate());
+        verifyWorks(host);
+        const int oldRequests = m_app.exitRequests();
+
+        // There's no window left for the app to show why it vetoed
+        m_app.setAllowExit(false);
+        QTimer::singleShot(0, &host, &QWidget::close);
+        QCOMPARE(execApp(), 0);
+        QCOMPARE(m_app.exitRequests(), oldRequests);
+        m_app.setAllowExit(true);
+    }
+
+    // API-005
     void tabMovesFocusInAndOut()
     {
         Host host(window());

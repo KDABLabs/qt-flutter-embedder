@@ -27,6 +27,7 @@
 #include <QJsonValue>
 #include <QSet>
 #include <QTest>
+#include <QTimer>
 #include <qpa/qwindowsysteminterface.h>
 
 #include <chrono>
@@ -397,14 +398,25 @@ inline char *toString(const ButtonApp::Text &text)
                                .arg(text.composingEnd));
 }
 
-template<typename Test>
+inline constexpr int s_stillRunning = 99;
+
+/// Returns s_stillRunning if nothing exits the application
+inline int execApp()
+{
+    QTimer timeout;
+    timeout.callOnTimeout([] { QCoreApplication::exit(s_stillRunning); });
+    timeout.start(1500);
+    return QCoreApplication::exec();
+}
+
+template<typename Test, typename Application = QApplication>
 int runFlutterTest(int argc, char **argv)
 {
     QApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
     QApplication::setAttribute(Qt::AA_DontCheckOpenGLContextThreadAffinity);
     QSurfaceFormat::setDefaultFormat(KDAB::Embedder::surfaceFormat({}));
 
-    QApplication app(argc, argv);
+    Application app(argc, argv);
     Test test;
     return QTest::qExec(&test, argc, argv);
 }
