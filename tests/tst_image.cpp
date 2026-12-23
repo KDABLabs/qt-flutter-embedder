@@ -42,14 +42,13 @@ private Q_SLOTS:
         QFETCH(bool, gles);
 
         ButtonApp app;
-        QVERIFY(app.run(features | Feature::TextureGLContext));
+        QVERIFY(app.run(features));
         QTRY_VERIFY_WITH_TIMEOUT(app.isReady(0), 30000);
 
         QCOMPARE(app.embedder().glContext()->isOpenGLES(), gles);
 
         QImage red(32, 32, QImage::Format_RGB32);
         red.fill(Qt::red);
-        QEXPECT_FAIL("", "The GL contexts don't share textures", Continue);
         QTRY_COMPARE(grabImage(app.embedder().mainWindow()), red);
         QVERIFY(app.embedder().textureGlContext());
     }

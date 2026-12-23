@@ -44,7 +44,7 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | RENDER-001 | Surface format: requested API, alpha and stencil sizes | done | - | `tests/tst_surfaceformat.cpp` |
 | RENDER-002 | OpenGL ES | done | - | `tests/tst_image.cpp` |
 | RENDER-003 | OpenGL | done | The README asks for a patched engine, but the prebuilt one runs on Mesa llvmpipe, GL 4.6 | `tests/tst_image.cpp` |
-| RENDER-004 | Resource context for texture uploads | partial | Only with `--textureGLContext`, should be the default. Images have the wrong colors | `tests/tst_image.cpp` |
+| RENDER-004 | Resource context for texture uploads | done | - | `tests/tst_image.cpp` |
 | RENDER-005 | Vsync | todo | `vsync_callback` | - |
 | RENDER-006 | Display info and refresh rate | todo | `FlutterEngineNotifyDisplayUpdate` | - |
 | RENDER-007 | External textures | todo | The registrar functions are stubs | - |

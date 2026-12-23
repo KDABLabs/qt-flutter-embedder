@@ -93,14 +93,12 @@ int main(int argc, char **argv)
     QCommandLineParser parser;
     parser.setApplicationDescription("Qt Embedder example");
     QCommandLineOption enableMultiWindowOpt = { { "m", "multiwindow" }, "Enable multi-window mode" };
-    QCommandLineOption enableTextureGLContextOpt = { { "t", "textureGLContext" }, "Enable GL context for texture uploads" };
     QCommandLineOption useGLESopt = { { "e", "gles" }, "Explicitly request GLES instead of the default" };
     QCommandLineOption useGLopt = { { "g", "gl" }, "Explicitly request GL instead of the default" };
     QCommandLineOption useVulkanOpt = { { "v", "vulkan" }, "Explicitly request Vulkan instead of the default" };
     QCommandLineOption useImpellerOpt = { { "i", "enable-impeller" }, "Enable Impeller rendering backend" };
 
     parser.addOption(enableMultiWindowOpt);
-    parser.addOption(enableTextureGLContextOpt);
     parser.addOption(useGLESopt);
     parser.addOption(useGLopt);
     parser.addOption(useVulkanOpt);
@@ -120,10 +118,6 @@ int main(int argc, char **argv)
     Embedder::Features features = {};
     if (parser.isSet(enableMultiWindowOpt))
         features |= Embedder::Feature::MultiWindow;
-
-    // Impeller crashes without texture context
-    if (parser.isSet(enableTextureGLContextOpt) || parser.isSet(useImpellerOpt))
-        features |= Embedder::Feature::TextureGLContext;
 
     if (parser.isSet(useGLESopt))
         features |= Embedder::Feature::GLES;

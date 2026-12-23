@@ -22,7 +22,6 @@
 #include <QColorSpace>
 #include <QOffscreenSurface>
 #include <QTimer>
-#include <QtGui/private/qopenglcontext_p.h>
 
 #include <iostream>
 #include <filesystem>
@@ -76,6 +75,8 @@ Embedder::~Embedder()
         shutdown();
 
     qDeleteAll(m_windows);
+    delete m_textureGlContext;
+    delete m_glContext;
     delete m_offscreenSurface;
 }
 
@@ -107,6 +108,8 @@ bool Embedder::runFlutter(int argc, char **argv, const std::string &project_path
         std::abort();
     }
 
+    createGLContexts();
+
     FlutterRendererConfig config = {};
     config.type = kOpenGL;
     config.open_gl.struct_size = sizeof(config.open_gl);
@@ -114,11 +117,9 @@ bool Embedder::runFlutter(int argc, char **argv, const std::string &project_path
         qCInfo(qtembedder) << "make_current:";
 
         auto embedder = reinterpret_cast<Embedder *>(userdata);
-        const bool isFirstCall = !embedder->glContext();
-        if (isFirstCall) {
-            // only run once.
-            embedder->createGLContext();
-        }
+        const bool isFirstCall = !embedder->glContext()->thread();
+        if (isFirstCall)
+            embedder->glContext()->moveToThread(QThread::currentThread());
 
         const bool result = embedder->mainWindow().makeCurrent();
         if (!result)
@@ -166,17 +167,20 @@ bool Embedder::runFlutter(int argc, char **argv, const std::string &project_path
         return reinterpret_cast<void *>(currentContext->getProcAddress(name));
     };
 
-    if (m_features & Feature::TextureGLContext) {
+    if (m_textureGlContext) {
         config.open_gl.make_resource_current = [](void *userdata) {
             qCInfo(qtembedder) << "make_resource_current: thread=" << QThread::currentThreadId();
 
             auto embedder = reinterpret_cast<Embedder *>(userdata);
-            if (!embedder->textureGlContext())
-                embedder->createTextureGLContext();
+            auto context = embedder->textureGlContext();
+            if (!context->thread())
+                context->moveToThread(QThread::currentThread());
 
-            embedder->textureGlContext()->makeCurrent(embedder->offscreenSurfaceForTextureUploads());
+            const bool result = context->makeCurrent(embedder->offscreenSurfaceForTextureUploads());
+            if (!result)
+                qCWarning(qtembedder) << "Failed to make the resource context current; thread=" << QThread::currentThreadId();
 
-            return true;
+            return result;
         };
     }
 #ifdef Q_OS_MACOS
@@ -368,38 +372,36 @@ bool Embedder::runFlutter(int argc, char **argv, const std::string &project_path
     return true;
 }
 
-void Embedder::createGLContext()
+void Embedder::createGLContexts()
 {
-    if (m_glContext) {
-        Q_ASSERT(false);
-        return;
-    }
+    Q_ASSERT(!m_glContext);
 
     m_glContext = new QOpenGLContext();
     m_glContext->setFormat(surfaceFormat());
-    m_glContext->setShareContext(qt_gl_global_share_context());
     m_glContext->setObjectName("m_glContext");
-
     if (!m_glContext->create())
         qFatal("Could not create opengl context");
-}
-
-void Embedder::createTextureGLContext()
-{
-    if (m_textureGlContext) {
-        Q_ASSERT(false);
-        return;
-    }
-    m_offscreenSurface = new QOffscreenSurface();
-    m_offscreenSurface->setFormat(surfaceFormat());
-    m_offscreenSurface->create();
 
     m_textureGlContext = new QOpenGLContext();
     m_textureGlContext->setFormat(surfaceFormat());
-    m_textureGlContext->setShareContext(qt_gl_global_share_context());
+    m_textureGlContext->setShareContext(m_glContext);
     m_textureGlContext->setObjectName("m_textureGlContext");
-    if (!m_textureGlContext->create())
-        qFatal("Could not create opengl context");
+
+    // create() succeeds even if it couldn't share
+    if (m_textureGlContext->create() && QOpenGLContext::areSharing(m_glContext, m_textureGlContext)) {
+        m_offscreenSurface = new QOffscreenSurface();
+        m_offscreenSurface->setFormat(m_textureGlContext->format());
+        m_offscreenSurface->create();
+
+        // Each is adopted by the engine thread that uses it
+        m_textureGlContext->moveToThread(nullptr);
+    } else {
+        qCWarning(qtembedder) << "Could not create a shared GL context, textures will be uploaded in the raster thread";
+        delete m_textureGlContext;
+        m_textureGlContext = nullptr;
+    }
+
+    m_glContext->moveToThread(nullptr);
 }
 
 QSurfaceFormat Embedder::surfaceFormat() const

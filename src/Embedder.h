@@ -49,7 +49,6 @@ public:
     enum class Feature {
         None,
         MultiWindow = 1,
-        TextureGLContext = 2,
         GLES = 4, /// Explicitly request GLES instead of the default
         GL = 8, /// Explicitly request GL instead of the default
         Metal = 16, /// Metal. Only available on macOS
@@ -70,16 +69,10 @@ public:
     /// Returns the window having said id, nullptr otherwise
     FlutterWindow *windowForId(FlutterViewId) const;
 
-    /// Creates the GL context if it wasn't created yet
-    void createGLContext();
-
-    /// Creates the GL context for async texture uploads
-    void createTextureGLContext();
-
     /// Returns the OpenGL context
     QOpenGLContext *glContext() const;
 
-    /// Returns the OpenGL context for async texture uploads
+    /// Returns the OpenGL context for async texture uploads, nullptr if not supported
     QOpenGLContext *textureGlContext() const;
 
     /// The surface associated with textureGlContext() const;
@@ -115,6 +108,7 @@ private:
     void removeView(FlutterWindow &);
     void destroyWindow(FlutterWindow *);
     void shutdown();
+    void createGLContexts();
 
     QOpenGLContext *m_glContext = nullptr;
     QOpenGLContext *m_textureGlContext = nullptr;
