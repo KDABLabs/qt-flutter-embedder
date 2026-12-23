@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -141,6 +143,7 @@ class _ButtonPageState extends State<ButtonPage> {
                   ),
                 ),
               ),
+              const Align(alignment: Alignment.centerLeft, child: RedImage()),
               Center(
                 child: SizedBox(
                   width: 200,
@@ -157,6 +160,40 @@ class _ButtonPageState extends State<ButtonPage> {
       ),
     );
   }
+}
+
+// Decoded by the engine, so it's uploaded with the resource context
+class RedImage extends StatefulWidget {
+  const RedImage({super.key});
+
+  @override
+  State<RedImage> createState() => _RedImageState();
+}
+
+class _RedImageState extends State<RedImage> {
+  ui.Image? _image;
+
+  @override
+  void initState() {
+    super.initState();
+    final pixels = Uint8List(64 * 64 * 4);
+    for (var i = 0; i < pixels.length; i += 4) {
+      pixels[i] = pixels[i + 3] = 255;
+    }
+    ui.decodeImageFromPixels(pixels, 64, 64, ui.PixelFormat.rgba8888, (image) {
+      if (mounted) setState(() => _image = image);
+    });
+  }
+
+  @override
+  void dispose() {
+    _image?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      RawImage(image: _image, width: 64, height: 64);
 }
 
 // ButtonApp::fieldCenter() depends on it

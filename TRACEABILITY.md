@@ -42,9 +42,9 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | ID | Feature | Status | Notes | Tests |
 |---|---|---|---|---|
 | RENDER-001 | Surface format: requested API, alpha and stencil sizes | done | - | `tests/tst_surfaceformat.cpp` |
-| RENDER-002 | OpenGL ES | done | - | - |
-| RENDER-003 | OpenGL | done | The README asks for a patched engine, but the prebuilt one runs on Mesa llvmpipe, GL 4.6 | - |
-| RENDER-004 | Resource context for texture uploads | partial | Only with `--textureGLContext`, should be the default | - |
+| RENDER-002 | OpenGL ES | done | - | `tests/tst_image.cpp` |
+| RENDER-003 | OpenGL | done | The README asks for a patched engine, but the prebuilt one runs on Mesa llvmpipe, GL 4.6 | `tests/tst_image.cpp` |
+| RENDER-004 | Resource context for texture uploads | partial | Only with `--textureGLContext`, should be the default. Images have the wrong colors | `tests/tst_image.cpp` |
 | RENDER-005 | Vsync | todo | `vsync_callback` | - |
 | RENDER-006 | Display info and refresh rate | todo | `FlutterEngineNotifyDisplayUpdate` | - |
 | RENDER-007 | External textures | todo | The registrar functions are stubs | - |
@@ -90,5 +90,5 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | INFRA-006 | CI builds the `dev` and `rel` presets | done | - | - |
 | INFRA-007 | CI runs ctest | todo | - | - |
 | INFRA-008 | Test tags and this file agree | done | - | `tests/check_traceability.py` |
-| INFRA-009 | Tests check rendered pixels | todo | - | - |
+| INFRA-009 | Tests check rendered pixels | done | - | `tests/tst_image.cpp` |
 | INFRA-010 | `download_engine.sh` finds any release, not just the newest ones | done | - | `tests/test_download_engine.sh` |
