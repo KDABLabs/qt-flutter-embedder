@@ -36,6 +36,15 @@ private Q_SLOTS:
         QTest::qWait(100);
     }
 
+    // API-009
+    void eachEmbedderHasTheImplicitView()
+    {
+        Embedder first;
+        Embedder second;
+        QEXPECT_FAIL("", "The ids are global", Continue);
+        QVERIFY(first.mainWindow().id() == 0 && second.mainWindow().id() == 0);
+    }
+
 private:
     static bool hasUiThread()
     {
