@@ -13,6 +13,10 @@
 #include "Embedder.h"
 #include "FlutterWindow.h"
 
+#include <flutter/method_channel.h>
+#include <flutter/standard_method_codec.h>
+
+#include <QHash>
 #include <QMouseEvent>
 #include <QNativeGestureEvent>
 #include <QWheelEvent>
@@ -34,9 +38,76 @@ static QPointF wheelPixels(const QWheelEvent &ev)
     return QPointF(ev.angleDelta()) / QWheelEvent::DefaultDeltasPerStep * s_pixelsPerWheelStep;
 }
 
+/// The kinds are the ones in Flutter's SystemMouseCursors
+static Qt::CursorShape cursorShape(const std::string &kind)
+{
+    // Qt has nothing for contextMenu, disappearing, zoomIn and zoomOut
+    static const QHash<std::string, Qt::CursorShape> shapes = {
+        { "alias", Qt::DragLinkCursor },
+        { "allScroll", Qt::SizeAllCursor },
+        { "cell", Qt::CrossCursor },
+        { "click", Qt::PointingHandCursor },
+        { "copy", Qt::DragCopyCursor },
+        { "forbidden", Qt::ForbiddenCursor },
+        { "grab", Qt::OpenHandCursor },
+        { "grabbing", Qt::ClosedHandCursor },
+        { "help", Qt::WhatsThisCursor },
+        { "move", Qt::SizeAllCursor },
+        { "noDrop", Qt::ForbiddenCursor },
+        { "none", Qt::BlankCursor },
+        { "precise", Qt::CrossCursor },
+        { "progress", Qt::BusyCursor },
+        { "resizeColumn", Qt::SplitHCursor },
+        { "resizeDown", Qt::SizeVerCursor },
+        { "resizeDownLeft", Qt::SizeBDiagCursor },
+        { "resizeDownRight", Qt::SizeFDiagCursor },
+        { "resizeLeft", Qt::SizeHorCursor },
+        { "resizeLeftRight", Qt::SizeHorCursor },
+        { "resizeRight", Qt::SizeHorCursor },
+        { "resizeRow", Qt::SplitVCursor },
+        { "resizeUp", Qt::SizeVerCursor },
+        { "resizeUpDown", Qt::SizeVerCursor },
+        { "resizeUpLeft", Qt::SizeFDiagCursor },
+        { "resizeUpLeftDownRight", Qt::SizeFDiagCursor },
+        { "resizeUpRight", Qt::SizeBDiagCursor },
+        { "resizeUpRightDownLeft", Qt::SizeBDiagCursor },
+        { "text", Qt::IBeamCursor },
+        { "verticalText", Qt::IBeamCursor },
+        { "wait", Qt::WaitCursor },
+    };
+    return shapes.value(kind, Qt::ArrowCursor);
+}
+
 PointerInput::PointerInput(Embedder &embedder)
     : m_embedder(embedder)
 {
+    flutter::MethodChannel<> channel(embedder.binaryMessenger(), "flutter/mousecursor",
+                                     &flutter::StandardMethodCodec::GetInstance());
+    channel.SetMethodCallHandler([this](const flutter::MethodCall<> &call,
+                                        std::unique_ptr<flutter::MethodResult<>> result) {
+        if (call.method_name() != "activateSystemCursor") {
+            result->NotImplemented();
+            return;
+        }
+
+        const auto args = std::get_if<flutter::EncodableMap>(call.arguments());
+        const auto it = args ? args->find(flutter::EncodableValue("kind")) : flutter::EncodableMap::const_iterator();
+        const auto kind = args && it != args->end() ? std::get_if<std::string>(&it->second) : nullptr;
+        if (!kind) {
+            result->Error("Bad Arguments", "Missing cursor kind");
+            return;
+        }
+
+        setCursor(*kind);
+        result->Success();
+    });
+}
+
+void PointerInput::setCursor(const std::string &kind)
+{
+    // Flutter doesn't say which view it's for. Only the one with the mouse shows it, and it's sent again on enter.
+    for (FlutterWindow *window : std::as_const(m_embedder.m_windows))
+        window->setCursor(cursorShape(kind));
 }
 
 void PointerInput::handleMouseEvent(const FlutterWindow &window, const QMouseEvent &ev)

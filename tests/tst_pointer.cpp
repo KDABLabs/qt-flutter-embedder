@@ -11,6 +11,7 @@
 
 #include "ButtonApp.h"
 
+#include <QJsonObject>
 #include <QNativeGestureEvent>
 #include <QPointingDevice>
 
@@ -71,8 +72,7 @@ private Q_SLOTS:
     void dragSelectsText()
     {
         const QPoint center = ButtonApp::fieldCenter(window(), Field::Single);
-        ButtonApp::click(window(), center);
-        QTRY_COMPARE(m_app.text(Field::Single).selectionBase, 0);
+        QVERIFY(ButtonApp::focusField(window(), Field::Single));
 
         QInputMethodEvent ev;
         ev.setCommitString("some long text to select");
@@ -86,6 +86,44 @@ private Q_SLOTS:
         QTest::mouseRelease(&window(), Qt::LeftButton, {}, QPoint(left + 90, 12));
 
         QTRY_VERIFY(m_app.text(Field::Single).selectionExtent > m_app.text(Field::Single).selectionBase);
+    }
+
+    // DESK-002
+    void cursor()
+    {
+        const auto shape = [this] { return window().cursor().shape(); };
+
+        enter(window(), ButtonApp::fieldCenter(window(), Field::Single));
+        QTRY_COMPARE(shape(), Qt::IBeamCursor);
+
+        QTest::mouseMove(&window(), QPoint(20, 200));
+        QTRY_COMPARE(shape(), Qt::ArrowCursor);
+    }
+
+    void cursorShapes_data()
+    {
+        QTest::addColumn<Qt::CursorShape>("shape");
+
+        QTest::newRow("click") << Qt::PointingHandCursor;
+        QTest::newRow("none") << Qt::BlankCursor;
+        QTest::newRow("resizeLeftRight") << Qt::SizeHorCursor;
+        QTest::newRow("resizeUpDown") << Qt::SizeVerCursor;
+        // These two are easy to swap
+        QTest::newRow("resizeUpLeftDownRight") << Qt::SizeFDiagCursor;
+        QTest::newRow("resizeUpRightDownLeft") << Qt::SizeBDiagCursor;
+        QTest::newRow("zoomIn") << Qt::ArrowCursor;
+        QTest::newRow("unknown") << Qt::ArrowCursor;
+    }
+
+    // DESK-002
+    void cursorShapes()
+    {
+        QFETCH(Qt::CursorShape, shape);
+
+        window().setCursor(Qt::WaitCursor);
+        const QJsonObject args = { { "device", 0 }, { "kind", QTest::currentDataTag() } };
+        QVERIFY(m_app.invokeAndWait("flutter/mousecursor", "activateSystemCursor", args).isNull());
+        QCOMPARE(window().cursor().shape(), shape);
     }
 
     // INPUT-005

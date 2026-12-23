@@ -16,6 +16,7 @@
 #include <embedder.h>
 
 #include <optional>
+#include <string>
 
 class QEvent;
 class QMouseEvent;
@@ -52,6 +53,7 @@ private:
     FlutterPointerEvent mouseEvent(FlutterPointerPhase) const;
     FlutterPointerEvent panZoomEvent(FlutterPointerPhase) const;
     void send(const FlutterPointerEvent &);
+    void setCursor(const std::string &kind);
 
     // Both in physical pixels
     struct Mouse
