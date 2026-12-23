@@ -1,0 +1,85 @@
+# Traceability
+
+Every test function carries a `// <ID>` comment per feature it's meant to verify. INFRA-008 checks that the tags and the Tests column agree.
+
+Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is implemented but has no automated test.
+
+## Windows and views
+
+| ID | Feature | Status | Notes | Tests |
+|---|---|---|---|---|
+| WIN-001 | The app runs in the main window | done | - | `tests/tst_buttonclick.cpp` |
+| WIN-002 | Window resizes reach Flutter | done | - | `tests/tst_buttonclick.cpp` |
+| WIN-003 | Open secondary windows (multi-window) | done | - | `tests/tst_closewindow.cpp` |
+| WIN-004 | Closing a window leaves the others running | done | - | `tests/tst_closewindow.cpp` |
+| WIN-005 | Closing the last window shuts down the engine | done | - | `tests/tst_closewindow.cpp` |
+| WIN-006 | HiDPI | done | - | - |
+| WIN-007 | Metrics update when only the device pixel ratio changes | todo | - | - |
+| WIN-008 | Window focus | todo | `FlutterEngineSendViewFocusEvent` | - |
+
+## Input
+
+| ID | Feature | Status | Notes | Tests |
+|---|---|---|---|---|
+| INPUT-001 | Left mouse click | done | - | `tests/tst_buttonclick.cpp` |
+| INPUT-002 | Mouse hover and drag | todo | - | - |
+| INPUT-003 | Right, middle, back and forward buttons | todo | Every button is sent as a plain press, so a right click acts as a left click | - |
+| INPUT-004 | Scroll wheel and trackpad | todo | - | - |
+| INPUT-005 | Pointer enter and leave | todo | - | - |
+| INPUT-006 | Touch and stylus | todo | - | - |
+| INPUT-007 | Keyboard | partial | Sends wrong key codes and timestamps, see [PLAN.md](PLAN.md) | - |
+| INPUT-008 | Text input and IME (`flutter/textinput`) | todo | - | - |
+| INPUT-009 | Double click | todo | The second press is dropped, see [PLAN.md](PLAN.md) | - |
+
+## Rendering
+
+| ID | Feature | Status | Notes | Tests |
+|---|---|---|---|---|
+| RENDER-001 | Surface format: requested API, alpha and stencil sizes | done | - | `tests/tst_surfaceformat.cpp` |
+| RENDER-002 | OpenGL ES | done | - | - |
+| RENDER-003 | OpenGL | done | The README asks for a patched engine, but the prebuilt one runs on Mesa llvmpipe, GL 4.6 | - |
+| RENDER-004 | Resource context for texture uploads | partial | Only with `--textureGLContext`, should be the default | - |
+| RENDER-005 | Vsync | todo | `vsync_callback` | - |
+| RENDER-006 | Display info and refresh rate | todo | `FlutterEngineNotifyDisplayUpdate` | - |
+| RENDER-007 | External textures | todo | The registrar functions are stubs | - |
+| RENDER-008 | Impeller | partial | Crashes | - |
+| RENDER-009 | Vulkan | todo | - | - |
+| RENDER-010 | Metal | todo | - | - |
+| RENDER-011 | Direct3D | todo | - | - |
+
+## Desktop integration
+
+| ID | Feature | Status | Notes | Tests |
+|---|---|---|---|---|
+| DESK-001 | Clipboard, app title and app exit (`flutter/platform`) | todo | - | - |
+| DESK-002 | Mouse cursor shapes (`flutter/mousecursor`) | todo | - | - |
+| DESK-003 | App lifecycle (`flutter/lifecycle`) | todo | - | - |
+| DESK-004 | Dark mode and text scale (`flutter/settings`) | todo | - | - |
+| DESK-005 | Locales | todo | `FlutterEngineUpdateLocales` | - |
+| DESK-006 | Accessibility: semantics tree to `QAccessible` | todo | - | - |
+
+## Embedding API
+
+| ID | Feature | Status | Notes | Tests |
+|---|---|---|---|---|
+| API-001 | Platform channels, Dart calling C++ | done | - | `tests/tst_buttonclick.cpp` |
+| API-002 | Platform channels, C++ calling Dart | partial | Sending is implemented, needs verifying and documenting | - |
+| API-003 | Plugin registration | todo | - | - |
+| API-004 | Platform views | todo | - | - |
+| API-005 | QWidget integration | todo | - | - |
+| API-006 | QtQuick integration | todo | - | - |
+| API-007 | Install rules and a public CMake target | todo | - | - |
+
+## Build, platforms and CI
+
+| ID | Feature | Status | Notes | Tests |
+|---|---|---|---|---|
+| INFRA-001 | Linux, JIT | done | - | `tests/tst_buttonclick.cpp` |
+| INFRA-002 | Linux, AOT (`rel` preset) | done | CI builds it but never runs it | - |
+| INFRA-003 | Windows | todo | - | - |
+| INFRA-004 | macOS | todo | - | - |
+| INFRA-005 | `flutter run` and `flutter build` through a CLI tool extension ([flutter#25377](https://github.com/flutter/flutter/issues/25377)) | todo | - | - |
+| INFRA-006 | CI builds the `dev` and `rel` presets | done | - | - |
+| INFRA-007 | CI runs ctest | todo | - | - |
+| INFRA-008 | Test tags and this file agree | done | - | `tests/check_traceability.py` |
+| INFRA-009 | Tests check rendered pixels | todo | - | - |

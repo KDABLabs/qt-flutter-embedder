@@ -12,6 +12,10 @@ target_link_libraries(tst_surfaceformat qtembedder_core Qt6::Test)
 add_test(NAME tst_surfaceformat COMMAND tst_surfaceformat)
 set_tests_properties(tst_surfaceformat PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_test(NAME check_traceability COMMAND Python3::Interpreter
+                                         "${CMAKE_CURRENT_SOURCE_DIR}/check_traceability.py")
+
 # Embedder::runFlutter() expects <project>/build/flutter_assets
 set(BUTTON_APP_DIR "${CMAKE_CURRENT_BINARY_DIR}/button_app")
 set(BUTTON_APP_KERNEL "${BUTTON_APP_DIR}/build/flutter_assets/kernel_blob.bin")

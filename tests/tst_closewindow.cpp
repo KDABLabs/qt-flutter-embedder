@@ -26,6 +26,8 @@ private Q_SLOTS:
         QTRY_VERIFY_WITH_TIMEOUT(m_app.isReady(0), 30000);
     }
 
+    // WIN-003
+    // WIN-004
     void closingSecondaryWindow()
     {
         QPointer<FlutterWindow> secondary = addWindow();
@@ -39,6 +41,7 @@ private Q_SLOTS:
         QVERIFY(!m_app.embedder().windowForId(id));
     }
 
+    // WIN-004
     void closingMainWindow()
     {
         FlutterWindow *secondary = addWindow();
@@ -51,6 +54,7 @@ private Q_SLOTS:
         clickAndVerify(*secondary);
     }
 
+    // WIN-005
     void closingLastWindow()
     {
         FlutterWindow *last = m_app.embedder().windowForId(m_lastId);

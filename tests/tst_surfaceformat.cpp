@@ -32,6 +32,7 @@ private Q_SLOTS:
                                           << QSurfaceFormat::OpenGLES;
     }
 
+    // RENDER-001
     void renderableType()
     {
         QFETCH(Embedder::Features, features);
@@ -40,6 +41,7 @@ private Q_SLOTS:
         QCOMPARE(Embedder::surfaceFormat(features).renderableType(), expected);
     }
 
+    // RENDER-001
     void buffers()
     {
         const QSurfaceFormat format = Embedder::surfaceFormat({});

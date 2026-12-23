@@ -28,6 +28,10 @@ private Q_SLOTS:
         m_app.resetClicks();
     }
 
+    // WIN-001
+    // INPUT-001
+    // API-001
+    // INFRA-001
     void clickButton()
     {
         ButtonApp::click(window(), ButtonApp::center(window()));
@@ -37,6 +41,7 @@ private Q_SLOTS:
         QTRY_COMPARE(m_app.clicks(0), 2);
     }
 
+    // INPUT-001
     void clickOutsideButton()
     {
         ButtonApp::click(window(), QPoint(10, 10));
@@ -47,6 +52,7 @@ private Q_SLOTS:
         QCOMPARE(m_app.clicks(0), 1);
     }
 
+    // WIN-002
     void clickAfterResize()
     {
         const QPoint oldCenter = ButtonApp::center(window());
