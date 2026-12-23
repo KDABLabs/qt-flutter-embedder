@@ -53,6 +53,27 @@ struct Host : public QWidget
     QLineEdit *const after;
 };
 
+/// Records the keys that Flutter didn't use
+struct KeyHost : public Host
+{
+    using Host::Host;
+
+    void keyPressEvent(QKeyEvent *ev) override
+    {
+        keys << "press " + QKeySequence(ev->key()).toString();
+        if (onKey)
+            onKey();
+    }
+
+    void keyReleaseEvent(QKeyEvent *ev) override
+    {
+        keys << "release " + QKeySequence(ev->key()).toString();
+    }
+
+    QStringList keys;
+    std::function<void()> onKey;
+};
+
 /// The tests share one engine, except for the ones about destruction
 class TestWidget : public QObject
 {
@@ -203,7 +224,9 @@ private Q_SLOTS:
         // Editing shortcuts belong to the text field
         QVERIFY(ButtonApp::focusField(window(), Field::Single));
         QTRY_COMPARE(QGuiApplication::focusWindow(), &window());
-        QTest::keyClick(&window(), Qt::Key_A, Qt::ControlModifier);
+        ctrl(s_keyA);
+        QTRY_COMPARE(m_app.keys().size(), 4);
+        QTest::qWait(50);
         QCOMPARE(selectAllSpy.count(), 0);
         QTest::keyClick(&window(), Qt::Key_S, Qt::ControlModifier);
         QCOMPARE(saveSpy.count(), 1);
@@ -217,6 +240,76 @@ private Q_SLOTS:
         QCOMPARE(QGuiApplication::focusWindow(), &window());
         QTest::keyClick(&window(), Qt::Key_A, Qt::ControlModifier);
         QCOMPARE(selectAllSpy.count(), 1);
+    }
+
+    // INPUT-011
+    void unhandledKeysGoToTheParent()
+    {
+        KeyHost host(window());
+        QVERIFY(host.showAndActivate());
+        verifyWorks(host);
+        QVERIFY(ButtonApp::focusField(window(), Field::Single));
+        QTRY_COMPARE(QGuiApplication::focusWindow(), &window());
+
+        // The field uses these, but not F5
+        click(s_keyA);
+        click({ Qt::Key_Left, 113, 0xff51, {} });
+        click(s_f5);
+        QTRY_COMPARE(host.keys, QStringList({ "press F5", "release F5" }));
+
+        // X11 repeats are a release and a press
+        host.keys.clear();
+        ButtonApp::sendKey(window(), QEvent::KeyPress, s_f5);
+        ButtonApp::sendKey(window(), QEvent::KeyRelease, s_f5, {}, true);
+        ButtonApp::sendKey(window(), QEvent::KeyPress, s_f5, {}, true);
+        ButtonApp::sendKey(window(), QEvent::KeyRelease, s_f5);
+        QTRY_COMPARE(host.keys, QStringList({ "press F5", "press F5", "release F5" }));
+    }
+
+    // INPUT-011
+    void unhandledEditingShortcut()
+    {
+        KeyHost host(window());
+        QShortcut copy(QKeySequence(Qt::CTRL | Qt::Key_C), &host);
+        QSignalSpy copySpy(&copy, &QShortcut::activated);
+        QVERIFY(host.showAndActivate());
+        verifyWorks(host);
+
+        const ButtonApp::NativeKey keyC = { Qt::Key_C, 54, 'c', "\x03" };
+        QVERIFY(ButtonApp::focusField(window(), Field::Single));
+        QTRY_COMPARE(QGuiApplication::focusWindow(), &window());
+        ctrl(keyC);
+        QTRY_VERIFY(host.keys.contains("release Control"));
+        QCOMPARE(copySpy.count(), 0);
+
+        // This one doesn't copy
+        ButtonApp::click(window(), QPoint(10, 10));
+        QTRY_VERIFY(!ButtonApp::hasTextFocus(window()));
+        QVERIFY(ButtonApp::focusField(window(), Field::Delta));
+        host.keys.clear();
+        ctrl(keyC);
+        QTRY_VERIFY(host.keys.contains("release Control"));
+        QCOMPARE(copySpy.count(), 1);
+        QVERIFY(!host.keys.contains("press C"));
+        QVERIFY(!host.keys.contains("release C"));
+    }
+
+    // INPUT-011
+    void handlerDestroysEmbedder()
+    {
+        auto app = std::make_unique<ButtonApp>();
+        QVERIFY(app->run(Feature::Embedded));
+        KeyHost host(app->embedder().mainWindow());
+        QVERIFY(host.showAndActivate());
+        QTRY_VERIFY_WITH_TIMEOUT(app->isReady(0), 30000);
+        FlutterWindow *flutterWindow = host.flutter->flutterWindow();
+        QVERIFY(ButtonApp::focusField(*flutterWindow, Field::Single));
+        QTRY_COMPARE(QGuiApplication::focusWindow(), flutterWindow);
+
+        host.onKey = [&app] { app.reset(); };
+        ButtonApp::sendKey(*flutterWindow, QEvent::KeyPress, s_f5);
+        QTRY_VERIFY(!app);
+        QVERIFY(!host.flutter->flutterWindow());
     }
 
     // API-005
@@ -287,6 +380,24 @@ private Q_SLOTS:
 private:
     static constexpr quint32 s_xkbA = 38;
     inline static const ButtonApp::NativeKey s_keyA = { Qt::Key_A, s_xkbA, 'a', "a" };
+
+    inline static const ButtonApp::NativeKey s_f5 = { Qt::Key_F5, 71, 0xffc2, {} };
+
+    void click(const ButtonApp::NativeKey &key) const
+    {
+        ButtonApp::sendKey(window(), QEvent::KeyPress, key);
+        ButtonApp::sendKey(window(), QEvent::KeyRelease, key);
+    }
+
+    /// Flutter tracks the control key itself, so the modifier alone isn't enough
+    void ctrl(const ButtonApp::NativeKey &key) const
+    {
+        const ButtonApp::NativeKey control = { Qt::Key_Control, 37, 0xffe3, {} };
+        ButtonApp::sendKey(window(), QEvent::KeyPress, control);
+        ButtonApp::sendKey(window(), QEvent::KeyPress, key, Qt::ControlModifier);
+        ButtonApp::sendKey(window(), QEvent::KeyRelease, key, Qt::ControlModifier);
+        ButtonApp::sendKey(window(), QEvent::KeyRelease, control, Qt::ControlModifier);
+    }
 
     FlutterWindow &window() const
     {

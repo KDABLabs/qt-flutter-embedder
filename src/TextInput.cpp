@@ -270,25 +270,28 @@ void TextInput::handleInputMethodEvent(FlutterViewId viewId, const QInputMethodE
     setState(state);
 }
 
-void TextInput::handleKeyPress(FlutterViewId viewId, int key, Qt::KeyboardModifiers modifiers, const QString &text)
+bool TextInput::handleKeyPress(FlutterViewId viewId, int key, Qt::KeyboardModifiers modifiers, const QString &text)
 {
     if (!isActive(viewId))
-        return;
+        return false;
 
     if (key == Qt::Key_Return || key == Qt::Key_Enter) {
         if (m_inputType == "TextInputType.multiline" && m_inputAction == "TextInputAction.newline")
             insertText("\n");
         invokeMethod("TextInputClient.performAction", { m_client, m_inputAction });
-        return;
+        return true;
     }
 
     // AltGr is not one of these
     if (modifiers & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))
-        return;
+        return false;
 
     const auto ucs4 = text.toUcs4();
-    if (!ucs4.isEmpty() && QChar::isPrint(ucs4.first()))
-        insertText(text);
+    if (ucs4.isEmpty() || !QChar::isPrint(ucs4.first()))
+        return false;
+
+    insertText(text);
+    return true;
 }
 
 void TextInput::insertText(const QString &text)

@@ -41,8 +41,8 @@ public:
     QVariant query(FlutterViewId, Qt::InputMethodQuery) const;
     void handleInputMethodEvent(FlutterViewId, const QInputMethodEvent &);
 
-    /// Handles a key press that the framework didn't
-    void handleKeyPress(FlutterViewId, int key, Qt::KeyboardModifiers, const QString &text);
+    /// Handles a key press that the framework didn't. Returns whether it was used.
+    bool handleKeyPress(FlutterViewId, int key, Qt::KeyboardModifiers, const QString &text);
 
 private:
     /// The offsets are in UTF-16 units, both in Flutter and in Qt

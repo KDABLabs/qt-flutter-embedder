@@ -14,6 +14,7 @@
 #include <QHash>
 #include <QMutex>
 #include <QQueue>
+#include <QSet>
 #include <QWindow>
 
 #include <memory>
@@ -104,6 +105,8 @@ private:
         Qt::KeyboardModifiers modifiers;
         QString text;
         QByteArray rawMessage; // For the legacy flutter/keyevent channel
+        std::shared_ptr<QKeyEvent> qtEvent; // Not set if synthesized
+        bool overrodeShortcut = false;
 
         std::shared_ptr<QInputMethodEvent> inputMethodEvent; // If set, it's not a key
     };
@@ -111,6 +114,8 @@ private:
     void enqueueInput(const PendingInput &);
     void sendPendingInput();
     void onKeyReply(const PendingInput &, bool handled);
+    /// Gives Qt a key that Flutter didn't use
+    void returnKey(const PendingInput &);
     Embedder &m_embedder;
     const FlutterViewId m_id;
     bool m_closed = false;
@@ -118,7 +123,9 @@ private:
     bool m_hasSurface = false;
     bool m_canSwap = false; // Whether the frame started on the current surface
     QHash<quint64, quint64> m_pressedKeys; // physical to logical
+    QSet<quint64> m_returnedKeys; // physical, the ones whose press went to the parent
     QQueue<PendingInput> m_pendingInput;
+    bool m_overrodeShortcut = false;
     bool m_waitingForKeyReply = false;
     Qt::FocusReason m_nextFocusReason = Qt::NoFocusReason;
 };

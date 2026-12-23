@@ -26,6 +26,7 @@
 #include <QOpenGLContext>
 #include <QPointer>
 
+#include <private/qguiapplication_p.h>
 #include <private/qinputcontrol_p.h>
 
 #include <utility>
@@ -143,6 +144,7 @@ bool FlutterWindow::event(QEvent *ev)
         // Otherwise the shortcuts of the surrounding widgets steal keys like Ctrl+C from the text fields
         if (m_embedder.m_textInput->query(m_id, Qt::ImEnabled).toBool()
             && QInputControl::isCommonTextEditShortcut(static_cast<QKeyEvent *>(ev))) {
+            m_overrodeShortcut = true;
             ev->accept();
             return true;
         }
@@ -260,6 +262,7 @@ void FlutterWindow::wheelEvent(QWheelEvent *ev)
 
 void FlutterWindow::sendKeyEventToFlutter(QKeyEvent *ev)
 {
+    const bool overrodeShortcut = std::exchange(m_overrodeShortcut, false);
     if (!m_embedder.engine())
         return;
 
@@ -294,6 +297,8 @@ void FlutterWindow::sendKeyEventToFlutter(QKeyEvent *ev)
         .qtKey = ev->key(),
         .modifiers = ev->modifiers(),
         .rawMessage = rawKeyMessage(ev, logical),
+        .qtEvent = std::shared_ptr<QKeyEvent>(ev->clone()),
+        .overrodeShortcut = overrodeShortcut,
     };
     if (isDown)
         message.text = ev->text();
@@ -350,8 +355,9 @@ void FlutterWindow::sendPendingInput()
 void FlutterWindow::onKeyReply(const PendingInput &message, bool handled)
 {
     m_waitingForKeyReply = false;
-    if (!handled && message.type != kFlutterKeyEventTypeUp)
-        m_embedder.m_textInput->handleKeyPress(m_id, message.qtKey, message.modifiers, message.text);
+    const bool isUp = message.type == kFlutterKeyEventTypeUp;
+    if (!handled && !isUp)
+        handled = m_embedder.m_textInput->handleKeyPress(m_id, message.qtKey, message.modifiers, message.text);
 
     sendPendingInput();
 
@@ -360,6 +366,35 @@ void FlutterWindow::onKeyReply(const PendingInput &message, bool handled)
         && !(message.modifiers & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))
         && QGuiApplication::focusWindow() == this) {
         Q_EMIT focusLeft(message.qtKey == Qt::Key_Tab && !(message.modifiers & Qt::ShiftModifier));
+        return;
+    }
+
+    // Queued, as the engine can't be shut down from one of its tasks
+    if ((!handled || isUp) && message.qtEvent)
+        QMetaObject::invokeMethod(this, [this, message] { returnKey(message); }, Qt::QueuedConnection);
+}
+
+void FlutterWindow::returnKey(const PendingInput &message)
+{
+    const bool isUp = message.type == kFlutterKeyEventTypeUp;
+    if (isUp && !m_returnedKeys.remove(message.physical))
+        return;
+
+    if (QGuiApplication::focusWindow() != this)
+        return;
+
+    QKeyEvent &ev = *message.qtEvent;
+    if (message.overrodeShortcut) {
+        QKeyEvent shortcut(QEvent::ShortcutOverride, ev.key(), ev.modifiers(), ev.nativeScanCode(), ev.nativeVirtualKey(),
+                           ev.nativeModifiers(), ev.text(), ev.isAutoRepeat(), ev.count());
+        if (QGuiApplicationPrivate::instance()->shortcutMap.tryShortcut(&shortcut))
+            return;
+    }
+
+    if (QWindow *parentWindow = parent()) {
+        if (!isUp)
+            m_returnedKeys.insert(message.physical);
+        QCoreApplication::sendEvent(parentWindow, &ev);
     }
 }
 
