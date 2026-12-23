@@ -41,7 +41,6 @@ private Q_SLOTS:
     {
         Embedder first;
         Embedder second;
-        QEXPECT_FAIL("", "The ids are global", Continue);
         QVERIFY(first.mainWindow().id() == 0 && second.mainWindow().id() == 0);
     }
 

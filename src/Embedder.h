@@ -122,6 +122,7 @@ private:
     _FlutterEngine *m_flutterEngine = nullptr;
     FlutterCompositor m_flutterCompositor;
     QVector<FlutterWindow *> m_windows;
+    FlutterViewId m_nextWindowId = 0; // Flutter always renders to view 0
     mutable QMutex m_windowsMutex; // windowForId() is called from the raster thread
 
     std::unique_ptr<TextInput> m_textInput;

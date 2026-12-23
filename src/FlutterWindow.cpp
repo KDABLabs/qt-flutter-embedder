@@ -28,8 +28,6 @@
 
 using namespace KDAB;
 
-static FlutterViewId s_nextId = 0;
-
 // Flutter has a range of key ids for each platform, these are for keys missing from its tables
 static constexpr quint64 s_gtkPlane = 0x1500000000;
 static constexpr quint64 s_qtPlane = 0x1900000000; // Not used by Flutter
@@ -89,7 +87,7 @@ static QByteArray rawKeyMessage(QKeyEvent *ev, quint64 logical)
 
 FlutterWindow::FlutterWindow(Embedder &embedder)
     : m_embedder(embedder)
-    , m_id(s_nextId++)
+    , m_id(embedder.m_nextWindowId++)
 {
     setFormat(embedder.surfaceFormat());
     setSurfaceType(QWindow::OpenGLSurface);

@@ -76,7 +76,7 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | API-006 | QtQuick integration | todo | - | - |
 | API-007 | Install rules and a public CMake target | todo | - | - |
 | API-008 | Destroying `Embedder` shuts down the engine | done | - | `tests/tst_shutdown.cpp` |
-| API-009 | Several `Embedder`s in one process | partial | Only the first one renders | `tests/tst_shutdown.cpp` |
+| API-009 | Several `Embedder`s in one process | done | - | `tests/tst_shutdown.cpp` |
 
 ## Build, platforms and CI
 
