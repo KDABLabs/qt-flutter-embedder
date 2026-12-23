@@ -17,7 +17,6 @@ add_test(NAME check_traceability COMMAND Python3::Interpreter
                                          "${CMAKE_CURRENT_SOURCE_DIR}/check_traceability.py")
 
 add_test(NAME test_download_engine COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/test_download_engine.sh")
-set_tests_properties(test_download_engine PROPERTIES WILL_FAIL TRUE)
 
 # Embedder::runFlutter() expects <project>/build/flutter_assets
 set(BUTTON_APP_DIR "${CMAKE_CURRENT_BINARY_DIR}/button_app")

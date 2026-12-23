@@ -15,8 +15,8 @@ fi
 
 echo "Fetching engine version ${ENGINE_VERSION}..."
 
-# Get 2nd to last field, which is the release tag
-RELEASE_TAG=`gh release list --repo ardera/flutter-ci | grep $ENGINE_VERSION | awk '{print $(NF-1)}'`
+# When piped, the fields are: title, type, tag and date. The default limit is 30.
+RELEASE_TAG=`gh release list --repo ardera/flutter-ci --limit 1000 | awk -F'\t' -v version="$ENGINE_VERSION" '$1 == version {print $3}'`
 
 if [ -z "$RELEASE_TAG" ]; then
     echo "Error: Could not find release tag for engine version ${ENGINE_VERSION}. Maybe run: gh auth login"
