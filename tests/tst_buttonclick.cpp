@@ -72,11 +72,21 @@ private Q_SLOTS:
         QTest::mouseClick(&window(), button, {}, ButtonApp::center(window()));
 
         QTRY_COMPARE(m_app.buttons().size(), 2);
-        QEXPECT_FAIL("", "Every button is sent as the left one", Continue);
         QCOMPARE(m_app.buttons(), QList<int>({ expected, 0 }));
         QTest::qWait(50);
-        QEXPECT_FAIL("", "Every button is sent as the left one", Continue);
         QCOMPARE(m_app.clicks(0), 0);
+    }
+
+    // INPUT-003
+    void twoButtonsAtOnce()
+    {
+        const QPoint pos = ButtonApp::center(window());
+        QTest::mousePress(&window(), Qt::LeftButton, {}, pos);
+        QTest::mousePress(&window(), Qt::RightButton, {}, pos);
+        QTest::mouseRelease(&window(), Qt::LeftButton, {}, pos);
+        QTest::mouseRelease(&window(), Qt::RightButton, {}, pos);
+
+        QTRY_COMPARE(m_app.buttons(), QList<int>({ 1, 3, 2, 0 }));
     }
 
     // INPUT-009

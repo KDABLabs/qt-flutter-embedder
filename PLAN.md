@@ -9,7 +9,7 @@ Features are tracked in [TRACEABILITY.md](TRACEABILITY.md).
 - [x] `Embedder` destructor doesn't shut down the engine
 - [x] Pointer timestamps don't use the engine clock (`FlutterEngineGetCurrentTime`)
 - [ ] Key events send Qt key codes and native scan codes instead of Flutter logical and physical keys, and milliseconds instead of microseconds
-- [ ] Every mouse button is sent as a plain press, so a right click acts as a left click
+- [x] Every mouse button is sent as a plain press, so a right click acts as a left click, and pressing two at once aborts the debug engine
 - [ ] `download_engine.sh` only finds the 30 newest releases
 
 # issues

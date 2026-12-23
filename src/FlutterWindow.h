@@ -49,7 +49,7 @@ protected:
 
     void mouseMoveEvent(QMouseEvent *ev) override;
 
-    void sendMouseEventToFlutter(FlutterPointerPhase phase, double x, double y);
+    void sendMouseEventToFlutter(QMouseEvent *ev);
     void sendKeyEventToFlutter(QKeyEvent *ev, FlutterKeyEventType type);
 
     void closeEvent(QCloseEvent *ev) override;
@@ -60,5 +60,6 @@ private:
     Embedder &m_embedder;
     const FlutterViewId m_id;
     bool m_closed = false;
+    bool m_pointerDown = false;
 };
 }

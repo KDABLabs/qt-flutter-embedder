@@ -76,14 +76,12 @@ void FlutterWindow::keyReleaseEvent(QKeyEvent *ev)
 
 void FlutterWindow::mousePressEvent(QMouseEvent *ev)
 {
-    auto pos = ev->pos();
-    sendMouseEventToFlutter(FlutterPointerPhase::kDown, pos.x(), pos.y());
+    sendMouseEventToFlutter(ev);
 }
 
 void FlutterWindow::mouseReleaseEvent(QMouseEvent *ev)
 {
-    auto pos = ev->pos();
-    sendMouseEventToFlutter(FlutterPointerPhase::kUp, pos.x(), pos.y());
+    sendMouseEventToFlutter(ev);
 }
 
 void FlutterWindow::mouseDoubleClickEvent(QMouseEvent *)
@@ -93,19 +91,37 @@ void FlutterWindow::mouseDoubleClickEvent(QMouseEvent *)
 
 void FlutterWindow::mouseMoveEvent(QMouseEvent *ev)
 {
-    // auto pos = ev->pos();
-    // sendMouseEventToFlutter(FlutterPointerPhase::kMove, pos.x(), pos.y());
 }
 
-void FlutterWindow::sendMouseEventToFlutter(FlutterPointerPhase phase, double x, double y)
+void FlutterWindow::sendMouseEventToFlutter(QMouseEvent *ev)
 {
+    const bool wasDown = m_pointerDown;
+    m_pointerDown = ev->buttons() != Qt::NoButton;
+    if (!wasDown && !m_pointerDown)
+        return;
+
     FlutterPointerEvent event = {};
     event.struct_size = sizeof(event);
-    event.phase = phase;
+
+    // The engine aborts on kDown if already down. Only the first press and the last release change phase.
+    if (wasDown && m_pointerDown)
+        event.phase = FlutterPointerPhase::kMove;
+    else
+        event.phase = m_pointerDown ? FlutterPointerPhase::kDown : FlutterPointerPhase::kUp;
+
+    // Both use the same bits
+    static_assert(int(Qt::LeftButton) == kFlutterPointerButtonMousePrimary);
+    static_assert(int(Qt::RightButton) == kFlutterPointerButtonMouseSecondary);
+    static_assert(int(Qt::MiddleButton) == kFlutterPointerButtonMouseMiddle);
+    static_assert(int(Qt::BackButton) == kFlutterPointerButtonMouseBack);
+    static_assert(int(Qt::ForwardButton) == kFlutterPointerButtonMouseForward);
+    event.device_kind = kFlutterPointerDeviceKindMouse;
+    event.buttons = ev->buttons().toInt();
 
     // flutter needs the event in physical pixels
-    event.x = x * devicePixelRatio();
-    event.y = y * devicePixelRatio();
+    const QPoint pos = ev->pos();
+    event.x = pos.x() * devicePixelRatio();
+    event.y = pos.y() * devicePixelRatio();
 
     event.view_id = m_id;
 
