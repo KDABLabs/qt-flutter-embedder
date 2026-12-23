@@ -52,6 +52,24 @@ private Q_SLOTS:
         QCOMPARE(m_app.clicks(0), 1);
     }
 
+    // INPUT-010
+    void pointerTimestamp()
+    {
+        const auto engineTime = [] {
+            return std::chrono::duration_cast<std::chrono::microseconds>(
+                std::chrono::nanoseconds(FlutterEngineGetCurrentTime()));
+        };
+
+        const auto before = engineTime();
+        ButtonApp::click(window(), ButtonApp::center(window()));
+        const auto after = engineTime();
+
+        QTRY_VERIFY(m_app.lastPointerDown());
+        const auto timestamp = *m_app.lastPointerDown();
+        QEXPECT_FAIL("", "Pointer timestamps don't use the engine clock", Continue);
+        QVERIFY(timestamp >= before && timestamp <= after);
+    }
+
     // WIN-002
     void clickAfterResize()
     {

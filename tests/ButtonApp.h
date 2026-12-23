@@ -23,7 +23,9 @@
 #include <QSet>
 #include <QTest>
 
+#include <chrono>
 #include <memory>
+#include <optional>
 #include <string>
 
 /// Runs button_app, which shows one button per view
@@ -39,11 +41,13 @@ public:
                                          &flutter::StandardMethodCodec::GetInstance());
         channel.SetMethodCallHandler([this](const flutter::MethodCall<> &call,
                                             std::unique_ptr<flutter::MethodResult<>> result) {
-            const FlutterViewId id = call.arguments()->LongValue();
+            const int64_t arg = call.arguments()->LongValue();
             if (call.method_name() == "ready")
-                m_ready.insert(id);
+                m_ready.insert(arg);
             else if (call.method_name() == "clicked")
-                ++m_clicks[id];
+                ++m_clicks[arg];
+            else if (call.method_name() == "pointerDown")
+                m_lastPointerDown = std::chrono::microseconds(arg);
             result->Success();
         });
 
@@ -67,9 +71,16 @@ public:
         return m_clicks.value(id);
     }
 
+    /// The timestamp Flutter got in the last pointer down event
+    std::optional<std::chrono::microseconds> lastPointerDown() const
+    {
+        return m_lastPointerDown;
+    }
+
     void resetClicks()
     {
         m_clicks.clear();
+        m_lastPointerDown.reset();
     }
 
     static QPoint center(const QWindow &window)
@@ -86,6 +97,7 @@ private:
     std::unique_ptr<KDAB::Embedder> m_embedder;
     QSet<FlutterViewId> m_ready;
     QHash<FlutterViewId, int> m_clicks;
+    std::optional<std::chrono::microseconds> m_lastPointerDown;
 };
 
 template<typename Test>

@@ -51,14 +51,18 @@ class _ButtonPageState extends State<ButtonPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(
-        child: SizedBox(
-          width: 200,
-          height: 100,
-          child: ElevatedButton(
-            onPressed: () => _report('clicked'),
-            child: const Text('Click me'),
+    return Listener(
+      onPointerDown: (event) => _channel.invokeMethod<void>(
+          'pointerDown', event.timeStamp.inMicroseconds),
+      child: Scaffold(
+        body: Center(
+          child: SizedBox(
+            width: 200,
+            height: 100,
+            child: ElevatedButton(
+              onPressed: () => _report('clicked'),
+              child: const Text('Click me'),
+            ),
           ),
         ),
       ),
