@@ -27,21 +27,27 @@ add_custom_target(button_app_bundle DEPENDS "${BUTTON_APP_KERNEL}")
 # Concurrent flutter invocations block on the SDK lock
 add_dependencies(button_app_bundle flutter_precache)
 
-add_executable(tst_buttonclick tst_buttonclick.cpp)
-target_link_libraries(tst_buttonclick qtembedder_core Qt6::Test)
-target_compile_definitions(
-  tst_buttonclick PRIVATE BUTTON_APP_DIR="${BUTTON_APP_DIR}"
-                          FLUTTER_ICUDTL="${CMAKE_BINARY_DIR}/icudtl.dat")
-# qtembedder copies icudtl.dat to the build dir
-add_dependencies(tst_buttonclick button_app_bundle qtembedder)
-
 # Not using the offscreen QPA: it creates GLX contexts, while the flutter engine crashes without EGL
 find_program(XVFB_RUN_EXE xvfb-run)
-if(XVFB_RUN_EXE)
-  add_test(NAME tst_buttonclick COMMAND "${XVFB_RUN_EXE}" -a $<TARGET_FILE:tst_buttonclick>)
-  set_tests_properties(
-    tst_buttonclick PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=xcb;QT_XCB_GL_INTEGRATION=xcb_egl"
-                               TIMEOUT 60)
-else()
-  message(WARNING "xvfb-run not found, tst_buttonclick won't be run by ctest")
+if(NOT XVFB_RUN_EXE)
+  message(WARNING "xvfb-run not found, the flutter tests won't be run by ctest")
 endif()
+
+function(add_button_app_test name)
+  add_executable(${name} ${name}.cpp)
+  target_link_libraries(${name} qtembedder_core Qt6::Test)
+  target_compile_definitions(
+    ${name} PRIVATE BUTTON_APP_DIR="${BUTTON_APP_DIR}"
+                    FLUTTER_ICUDTL="${CMAKE_BINARY_DIR}/icudtl.dat")
+  # qtembedder copies icudtl.dat to the build dir
+  add_dependencies(${name} button_app_bundle qtembedder)
+  if(XVFB_RUN_EXE)
+    add_test(NAME ${name} COMMAND "${XVFB_RUN_EXE}" -a $<TARGET_FILE:${name}>)
+    set_tests_properties(
+      ${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=xcb;QT_XCB_GL_INTEGRATION=xcb_egl"
+                         TIMEOUT 60)
+  endif()
+endfunction()
+
+add_button_app_test(tst_buttonclick)
+add_button_app_test(tst_closewindow)

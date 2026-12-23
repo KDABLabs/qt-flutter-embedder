@@ -3,27 +3,62 @@ import 'package:flutter/services.dart';
 
 const _channel = MethodChannel('qtembedder.kdab.com/buttonTest');
 
-void main() {
-  runApp(const ButtonApp());
-  WidgetsBinding.instance.waitUntilFirstFrameRasterized
-      .then((_) => _channel.invokeMethod<void>('ready'));
-}
+void main() => runWidget(const ButtonApp());
 
-class ButtonApp extends StatelessWidget {
+class ButtonApp extends StatefulWidget {
   const ButtonApp({super.key});
 
   @override
+  State<ButtonApp> createState() => _ButtonAppState();
+}
+
+class _ButtonAppState extends State<ButtonApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  // Also called when views are added or removed
+  @override
+  void didChangeMetrics() => setState(() {});
+
+  @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      home: Scaffold(
-        body: Center(
-          child: SizedBox(
-            width: 200,
-            height: 100,
-            child: ElevatedButton(
-              onPressed: () => _channel.invokeMethod<void>('clicked'),
-              child: const Text('Click me'),
-            ),
+    return ViewCollection(views: [
+      for (final view in WidgetsBinding.instance.platformDispatcher.views)
+        View(view: view, child: const MaterialApp(home: ButtonPage())),
+    ]);
+  }
+}
+
+class ButtonPage extends StatefulWidget {
+  const ButtonPage({super.key});
+
+  @override
+  State<ButtonPage> createState() => _ButtonPageState();
+}
+
+class _ButtonPageState extends State<ButtonPage> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _report('ready'));
+  }
+
+  void _report(String event) =>
+      _channel.invokeMethod<void>(event, View.of(context).viewId);
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: SizedBox(
+          width: 200,
+          height: 100,
+          child: ElevatedButton(
+            onPressed: () => _report('clicked'),
+            child: const Text('Click me'),
           ),
         ),
       ),

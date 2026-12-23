@@ -1,5 +1,5 @@
 name: button_app
-description: "App used by tst_buttonclick"
+description: "App used by the click tests"
 publish_to: 'none'
 
 environment:

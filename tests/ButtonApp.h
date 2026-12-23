@@ -1,0 +1,101 @@
+/*
+  This file is part of qt-flutter-embedder.
+
+  SPDX-FileCopyrightText: 2026 Klarälvdalens Datakonsult AB, a KDAB Group company <info@kdab.com>
+  Author: Sérgio Martins <sergio.martins@kdab.com>
+
+  SPDX-License-Identifier: GPL-3.0-only
+
+  Contact KDAB at <info@kdab.com> for commercial licensing options.
+*/
+
+#pragma once
+
+#include "Embedder.h"
+#include "FlutterWindow.h"
+
+#include "flutter/encodable_value.h"
+#include <flutter/method_channel.h>
+#include <flutter/standard_method_codec.h>
+
+#include <QApplication>
+#include <QHash>
+#include <QSet>
+#include <QTest>
+
+#include <memory>
+#include <string>
+
+/// Runs button_app, which shows one button per view
+class ButtonApp
+{
+public:
+    bool run(KDAB::Embedder::Features features)
+    {
+        m_embedder = std::make_unique<KDAB::Embedder>(features);
+
+        flutter::MethodChannel<> channel(m_embedder->binaryMessenger(),
+                                         "qtembedder.kdab.com/buttonTest",
+                                         &flutter::StandardMethodCodec::GetInstance());
+        channel.SetMethodCallHandler([this](const flutter::MethodCall<> &call,
+                                            std::unique_ptr<flutter::MethodResult<>> result) {
+            const FlutterViewId id = call.arguments()->LongValue();
+            if (call.method_name() == "ready")
+                m_ready.insert(id);
+            else if (call.method_name() == "clicked")
+                ++m_clicks[id];
+            result->Success();
+        });
+
+        std::string arg0 = "button_app";
+        char *argv[] = { arg0.data(), nullptr };
+        return m_embedder->runFlutter(1, argv, BUTTON_APP_DIR, FLUTTER_ICUDTL);
+    }
+
+    KDAB::Embedder &embedder() const
+    {
+        return *m_embedder;
+    }
+
+    bool isReady(FlutterViewId id) const
+    {
+        return m_ready.contains(id);
+    }
+
+    int clicks(FlutterViewId id) const
+    {
+        return m_clicks.value(id);
+    }
+
+    void resetClicks()
+    {
+        m_clicks.clear();
+    }
+
+    static QPoint center(const QWindow &window)
+    {
+        return QRect({}, window.size()).center();
+    }
+
+    static void click(QWindow &window, QPoint pos)
+    {
+        QTest::mouseClick(&window, Qt::LeftButton, {}, pos);
+    }
+
+private:
+    std::unique_ptr<KDAB::Embedder> m_embedder;
+    QSet<FlutterViewId> m_ready;
+    QHash<FlutterViewId, int> m_clicks;
+};
+
+template<typename Test>
+int runFlutterTest(int argc, char **argv)
+{
+    QApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
+    QApplication::setAttribute(Qt::AA_DontCheckOpenGLContextThreadAffinity);
+    QSurfaceFormat::setDefaultFormat(KDAB::Embedder::surfaceFormat({}));
+
+    QApplication app(argc, argv);
+    Test test;
+    return QTest::qExec(&test, argc, argv);
+}

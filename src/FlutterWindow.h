@@ -59,5 +59,6 @@ private:
     void sendSizeMetrics(QSize);
     Embedder &m_embedder;
     const FlutterViewId m_id;
+    bool m_closed = false;
 };
 }

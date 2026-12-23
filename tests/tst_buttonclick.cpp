@@ -9,18 +9,7 @@
   Contact KDAB at <info@kdab.com> for commercial licensing options.
 */
 
-#include "Embedder.h"
-#include "FlutterWindow.h"
-
-#include "flutter/encodable_value.h"
-#include <flutter/method_channel.h>
-#include <flutter/standard_method_codec.h>
-
-#include <QApplication>
-#include <QTest>
-
-#include <memory>
-#include <string>
+#include "ButtonApp.h"
 
 using namespace KDAB;
 
@@ -30,96 +19,64 @@ class TestButtonClick : public QObject
 private Q_SLOTS:
     void initTestCase()
     {
-        m_embedder = std::make_unique<Embedder>(s_features);
-
-        flutter::MethodChannel<> channel(m_embedder->binaryMessenger(),
-                                         "qtembedder.kdab.com/buttonTest",
-                                         &flutter::StandardMethodCodec::GetInstance());
-        channel.SetMethodCallHandler([this](const flutter::MethodCall<> &call,
-                                            std::unique_ptr<flutter::MethodResult<>> result) {
-            if (call.method_name() == "ready")
-                m_ready = true;
-            else if (call.method_name() == "clicked")
-                ++m_clicks;
-            result->Success();
-        });
-
-        std::string arg0 = "tst_buttonclick";
-        char *argv[] = { arg0.data(), nullptr };
-        QVERIFY(m_embedder->runFlutter(1, argv, BUTTON_APP_DIR, FLUTTER_ICUDTL));
-        QTRY_VERIFY_WITH_TIMEOUT(m_ready, 30000);
+        QVERIFY(m_app.run({}));
+        QTRY_VERIFY_WITH_TIMEOUT(m_app.isReady(0), 30000);
     }
 
     void init()
     {
-        m_clicks = 0;
+        m_app.resetClicks();
     }
 
     void clickButton()
     {
-        QTest::mouseClick(&window(), Qt::LeftButton, {}, center());
-        QTRY_COMPARE(m_clicks, 1);
+        ButtonApp::click(window(), ButtonApp::center(window()));
+        QTRY_COMPARE(m_app.clicks(0), 1);
 
-        QTest::mouseClick(&window(), Qt::LeftButton, {}, center());
-        QTRY_COMPARE(m_clicks, 2);
+        ButtonApp::click(window(), ButtonApp::center(window()));
+        QTRY_COMPARE(m_app.clicks(0), 2);
     }
 
     void clickOutsideButton()
     {
-        QTest::mouseClick(&window(), Qt::LeftButton, {}, QPoint(10, 10));
+        ButtonApp::click(window(), QPoint(10, 10));
 
         // Events are ordered, so once this one arrives the previous one was already handled
-        QTest::mouseClick(&window(), Qt::LeftButton, {}, center());
-        QTRY_VERIFY(m_clicks > 0);
-        QCOMPARE(m_clicks, 1);
+        ButtonApp::click(window(), ButtonApp::center(window()));
+        QTRY_VERIFY(m_app.clicks(0) > 0);
+        QCOMPARE(m_app.clicks(0), 1);
     }
 
     void clickAfterResize()
     {
-        const QPoint oldCenter = center();
+        const QPoint oldCenter = ButtonApp::center(window());
         window().resize(600, 400);
         QTRY_COMPARE(window().size(), QSize(600, 400));
-        QVERIFY(center() != oldCenter);
+        QVERIFY(ButtonApp::center(window()) != oldCenter);
 
-        QTRY_VERIFY_WITH_TIMEOUT((QTest::mouseClick(&window(), Qt::LeftButton, {}, center()),
-                                  QTest::qWait(50), m_clicks > 0),
+        QTRY_VERIFY_WITH_TIMEOUT((ButtonApp::click(window(), ButtonApp::center(window())),
+                                  QTest::qWait(50), m_app.clicks(0) > 0),
                                  5000);
     }
 
     void cleanupTestCase()
     {
-        if (m_embedder && m_embedder->engine())
+        if (m_app.embedder().engine())
             window().close();
     }
-
-public:
-    static constexpr Embedder::Features s_features = {};
 
 private:
     FlutterWindow &window() const
     {
-        return m_embedder->mainWindow();
+        return m_app.embedder().mainWindow();
     }
 
-    QPoint center() const
-    {
-        return QRect({}, window().size()).center();
-    }
-
-    std::unique_ptr<Embedder> m_embedder;
-    bool m_ready = false;
-    int m_clicks = 0;
+    ButtonApp m_app;
 };
 
 int main(int argc, char **argv)
 {
-    QApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
-    QApplication::setAttribute(Qt::AA_DontCheckOpenGLContextThreadAffinity);
-    QSurfaceFormat::setDefaultFormat(Embedder::surfaceFormat(TestButtonClick::s_features));
-
-    QApplication app(argc, argv);
-    TestButtonClick test;
-    return QTest::qExec(&test, argc, argv);
+    return runFlutterTest<TestButtonClick>(argc, argv);
 }
 
 #include "tst_buttonclick.moc"

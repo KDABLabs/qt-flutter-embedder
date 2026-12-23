@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include <QMutex>
 #include <QVector>
 
 #include <embedder.h>
@@ -98,12 +99,21 @@ public:
     flutter::BinaryMessenger *binaryMessenger() const;
 
 private:
+    friend class FlutterWindow;
+
+    /// Returns whether the close event should be accepted
+    bool closeWindow(FlutterWindow &);
+    void removeView(FlutterWindow &);
+    void destroyWindow(FlutterWindow *);
+    void shutdown();
+
     QOpenGLContext *m_glContext = nullptr;
     QOpenGLContext *m_textureGlContext = nullptr;
     QOffscreenSurface *m_offscreenSurface = nullptr;
     _FlutterEngine *m_flutterEngine = nullptr;
     FlutterCompositor m_flutterCompositor;
     QVector<FlutterWindow *> m_windows;
+    mutable QMutex m_windowsMutex; // windowForId() is called from the raster thread
 
     Features m_features = {};
 

@@ -135,8 +135,7 @@ void FlutterWindow::sendKeyEventToFlutter(QKeyEvent *ev, FlutterKeyEventType typ
 
 void FlutterWindow::closeEvent(QCloseEvent *ev)
 {
-    FlutterEngineShutdown(m_embedder.engine());
-    ev->accept();
+    ev->setAccepted(m_embedder.closeWindow(*this));
 }
 
 FlutterViewId FlutterWindow::id() const

@@ -200,7 +200,8 @@ bool Embedder::runFlutter(int argc, char **argv, const std::string &project_path
             qCInfo(qtembedder) << "compositor.present_view_callback: view=" << info->view_id;
             auto embedder = reinterpret_cast<Embedder *>(info->user_data);
             auto window = embedder->windowForId(info->view_id);
-            embedder->glContext()->swapBuffers(window);
+            if (window)
+                embedder->glContext()->swapBuffers(window);
             return true;
         };
 
@@ -245,9 +246,9 @@ bool Embedder::runFlutter(int argc, char **argv, const std::string &project_path
                 return true;
             };
 
-            glSurface.destruction_callback = [](void *user_data) {
-                auto window = reinterpret_cast<FlutterWindow *>(user_data);
-                qCInfo(qtembedder) << "glSurface.destruction_callback id=" << window->id();
+            // Can outlive the window, don't dereference user_data
+            glSurface.destruction_callback = [](void *) {
+                qCInfo(qtembedder) << "glSurface.destruction_callback";
             };
 
             FlutterOpenGLBackingStore glStore;
@@ -304,6 +305,9 @@ bool Embedder::runFlutter(int argc, char **argv, const std::string &project_path
 
         // Schedule for the main thread:
         QTimer::singleShot(duration, qApp, [embedder, task] {
+            if (!embedder->engine())
+                return;
+
             auto result = FlutterEngineRunTask(embedder->engine(), &task);
             if (result == kSuccess) {
                 qCDebug(qtembedder) << "post_task_callback: Ran task";
@@ -469,22 +473,91 @@ FlutterWindow *Embedder::addWindow()
         return nullptr;
     }
 
-    m_windows << window;
+    {
+        QMutexLocker locker(&m_windowsMutex);
+        m_windows << window;
+    }
     window->setTitle(QString("Window #%1").arg(m_windows.size()));
 
     return window;
 }
 
+bool Embedder::closeWindow(FlutterWindow &window)
+{
+    if (!m_flutterEngine)
+        return true;
+
+    if (window.m_closed)
+        return false;
+
+    window.m_closed = true;
+    const bool isLast = std::all_of(m_windows.cbegin(), m_windows.cend(), [](auto w) {
+        return w->m_closed;
+    });
+
+    if (isLast) {
+        shutdown();
+        return true;
+    }
+
+    // Not accepting the close, as that destroys the surface while Flutter still renders to it
+    window.hide();
+
+    // The implicit view can't be removed
+    if (window.id() != 0)
+        removeView(window);
+
+    return false;
+}
+
+void Embedder::removeView(FlutterWindow &window)
+{
+    FlutterRemoveViewInfo info = {};
+    info.struct_size = sizeof(info);
+    info.view_id = window.id();
+    info.user_data = &window;
+    info.remove_view_callback = [](const FlutterRemoveViewResult *result) {
+        auto window = reinterpret_cast<FlutterWindow *>(result->user_data);
+        if (!result->removed) {
+            qCWarning(qtembedder) << "Embedder: Could not remove view";
+            return;
+        }
+
+        // re-thread
+        QMetaObject::invokeMethod(window, [window] {
+            window->m_embedder.destroyWindow(window);
+        }, Qt::QueuedConnection);
+    };
+
+    if (FlutterEngineRemoveView(m_flutterEngine, &info) != kSuccess)
+        qCWarning(qtembedder) << "Embedder: Error removing view";
+}
+
+void Embedder::destroyWindow(FlutterWindow *window)
+{
+    {
+        QMutexLocker locker(&m_windowsMutex);
+        m_windows.removeOne(window);
+    }
+    delete window;
+}
+
+void Embedder::shutdown()
+{
+    FlutterEngineShutdown(m_flutterEngine);
+    m_flutterEngine = nullptr;
+    m_state.flutter_engine = nullptr;
+}
+
 FlutterWindow *Embedder::windowForId(FlutterViewId id) const
 {
+    QMutexLocker locker(&m_windowsMutex);
     auto it = std::find_if(m_windows.cbegin(), m_windows.cend(), [id](auto w) {
         return w->id() == id;
     });
 
-    if (it == m_windows.cend()) {
-        Q_ASSERT(nullptr);
+    if (it == m_windows.cend())
         return nullptr;
-    }
 
     return *it;
 }
