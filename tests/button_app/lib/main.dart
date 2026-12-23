@@ -17,6 +17,22 @@ class _ButtonAppState extends State<ButtonApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    HardwareKeyboard.instance.addHandler(_reportKey);
+  }
+
+  bool _reportKey(KeyEvent event) {
+    _channel.invokeMethod<void>('key', [
+      switch (event) {
+        KeyDownEvent() => 'down',
+        KeyRepeatEvent() => 'repeat',
+        _ => 'up',
+      },
+      event.physicalKey.usbHidUsage,
+      event.logicalKey.keyId,
+      event.timeStamp.inMicroseconds,
+      event.character ?? '',
+    ]);
+    return false;
   }
 
   // Also called when views are added or removed

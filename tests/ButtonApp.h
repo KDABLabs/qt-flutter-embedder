@@ -32,6 +32,15 @@
 class ButtonApp
 {
 public:
+    struct Key
+    {
+        QString type;
+        qint64 physical;
+        qint64 logical;
+        std::chrono::microseconds timestamp;
+        QString character;
+    };
+
     bool run(KDAB::Embedder::Features features)
     {
         m_embedder = std::make_unique<KDAB::Embedder>(features);
@@ -41,6 +50,15 @@ public:
                                          &flutter::StandardMethodCodec::GetInstance());
         channel.SetMethodCallHandler([this](const flutter::MethodCall<> &call,
                                             std::unique_ptr<flutter::MethodResult<>> result) {
+            if (call.method_name() == "key") {
+                const auto &args = std::get<flutter::EncodableList>(*call.arguments());
+                m_keys << Key { QString::fromStdString(std::get<std::string>(args[0])), args[1].LongValue(), args[2].LongValue(),
+                                std::chrono::microseconds(args[3].LongValue()),
+                                QString::fromStdString(std::get<std::string>(args[4])) };
+                result->Success();
+                return;
+            }
+
             const int64_t arg = call.arguments()->LongValue();
             if (call.method_name() == "ready")
                 m_ready.insert(arg);
@@ -85,6 +103,17 @@ public:
         return m_buttons;
     }
 
+    /// The key events the framework dispatched
+    QList<Key> keys() const
+    {
+        return m_keys;
+    }
+
+    void resetKeys()
+    {
+        m_keys.clear();
+    }
+
     void resetClicks()
     {
         m_buttons.clear();
@@ -108,6 +137,7 @@ private:
     QHash<FlutterViewId, int> m_clicks;
     std::optional<std::chrono::microseconds> m_lastPointerDown;
     QList<int> m_buttons;
+    QList<Key> m_keys;
 };
 
 template<typename Test>
