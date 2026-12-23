@@ -11,6 +11,9 @@
 
 #include "ButtonApp.h"
 
+#include <QScreen>
+#include <QtGui/private/qhighdpiscaling_p.h>
+
 using namespace KDAB;
 
 class TestButtonClick : public QObject
@@ -126,6 +129,22 @@ private Q_SLOTS:
                                  5000);
     }
 
+    // WIN-006
+    // WIN-007
+    void devicePixelRatioChange()
+    {
+        const qreal oldRatio = window().devicePixelRatio();
+        const auto restore = qScopeGuard([this] { setScreenFactor(1); });
+        setScreenFactor(2);
+        QCOMPARE(window().devicePixelRatio(), oldRatio * 2);
+        m_app.resetClicks();
+
+        // Would miss the button if Flutter still used the old ratio
+        QTRY_VERIFY_WITH_TIMEOUT((ButtonApp::click(window(), ButtonApp::center(window()) - QPoint(80, 0)),
+                                  QTest::qWait(50), m_app.clicks(0) > 0),
+                                 5000);
+    }
+
     void cleanupTestCase()
     {
         if (m_app.embedder().engine())
@@ -133,6 +152,16 @@ private Q_SLOTS:
     }
 
 private:
+    /// Like when the user changes the scale in the desktop settings
+    void setScreenFactor(qreal factor)
+    {
+        QScreen *screen = window().screen();
+        QHighDpiScaling::setScreenFactor(screen, factor);
+        const qreal dpi = screen->logicalDotsPerInch();
+        QWindowSystemInterface::handleScreenLogicalDotsPerInchChange(screen, dpi, dpi);
+        QCoreApplication::processEvents();
+    }
+
     FlutterWindow &window() const
     {
         return m_app.embedder().mainWindow();

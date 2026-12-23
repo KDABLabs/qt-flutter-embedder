@@ -13,8 +13,8 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | WIN-003 | Open secondary windows (multi-window) | done | - | `tests/tst_closewindow.cpp` |
 | WIN-004 | Closing a window leaves the others running | done | - | `tests/tst_closewindow.cpp` |
 | WIN-005 | Closing the last window shuts down the engine | done | The app can veto it, see DESK-001 | `tests/tst_closewindow.cpp`, `tests/tst_platform.cpp` |
-| WIN-006 | HiDPI | done | - | - |
-| WIN-007 | Metrics update when only the device pixel ratio changes | todo | - | - |
+| WIN-006 | HiDPI | done | - | `tests/tst_buttonclick.cpp` |
+| WIN-007 | Metrics update when only the device pixel ratio changes | done | - | `tests/tst_buttonclick.cpp` |
 | WIN-008 | Window focus | done | - | `tests/tst_viewfocus.cpp` |
 
 ## Input

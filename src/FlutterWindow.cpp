@@ -114,6 +114,9 @@ bool FlutterWindow::event(QEvent *ev)
             enqueueInput({ .inputMethodEvent = std::shared_ptr<QInputMethodEvent>(static_cast<QInputMethodEvent *>(ev)->clone()) });
         ev->accept();
         return true;
+    case QEvent::DevicePixelRatioChange:
+        sendSizeMetrics(size());
+        break;
     case QEvent::Enter:
         m_embedder.m_pointerInput->handleEnter(*this, static_cast<QEnterEvent *>(ev)->position());
         break;

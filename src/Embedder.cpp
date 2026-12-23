@@ -463,8 +463,8 @@ FlutterWindow *Embedder::addWindow()
 
     FlutterWindowMetricsEvent metrics = {};
     metrics.struct_size = sizeof(metrics);
-    metrics.height = 600;
-    metrics.width = 600;
+    metrics.height = size_t(window->height() * window->devicePixelRatio());
+    metrics.width = size_t(window->width() * window->devicePixelRatio());
     metrics.left = 0;
     metrics.top = 0;
     metrics.pixel_ratio = window->devicePixelRatio();
