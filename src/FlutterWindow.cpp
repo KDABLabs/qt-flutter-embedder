@@ -415,10 +415,19 @@ void FlutterWindow::sendViewFocus(FlutterViewFocusState state, FlutterViewFocusD
 void FlutterWindow::handleFocusRequest(FlutterViewFocusDirection direction)
 {
     // Flutter drops the focus events sent before it built the view, so it can ask for what it already has
-    if (QGuiApplication::focusWindow() == this)
+    if (QGuiApplication::focusWindow() == this) {
         sendViewFocus(kFocused, direction);
-    else if (isVisible())
+        return;
+    }
+
+    if (!isVisible())
+        return;
+
+    const auto focused = qobject_cast<FlutterWindow *>(QGuiApplication::focusWindow());
+    if (isTopLevel() || (focused && &focused->m_embedder == &m_embedder))
         requestActivate();
+    else
+        Q_EMIT focusRequested();
 }
 
 void FlutterWindow::focusInEvent(QFocusEvent *ev)

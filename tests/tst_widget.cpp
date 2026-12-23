@@ -299,7 +299,6 @@ private Q_SLOTS:
         QVERIFY(host.showAndActivate());
         QTRY_VERIFY_WITH_TIMEOUT(app.isReady(0), 30000);
         QTest::qWait(300);
-        QEXPECT_FAIL("", "Flutter takes the focus from other widgets", Abort);
         QCOMPARE(QGuiApplication::focusWindow(), host.windowHandle());
         QVERIFY(host.before->hasFocus());
 
@@ -322,7 +321,6 @@ private Q_SLOTS:
         QTRY_COMPARE(m_app.lifecycle().last(), "inactive");
         m_app.requestTextFocus();
         QTest::qWait(300);
-        QEXPECT_FAIL("", "Flutter takes the focus from other widgets", Abort);
         QCOMPARE(QGuiApplication::focusWindow(), host.windowHandle());
         QVERIFY(host.before->hasFocus());
         QTRY_VERIFY(!ButtonApp::hasTextFocus(window()));

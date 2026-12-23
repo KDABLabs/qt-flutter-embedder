@@ -15,7 +15,7 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | WIN-005 | Closing the last window shuts down the engine | done | The app can veto it, see DESK-001 | `tests/tst_closewindow.cpp`, `tests/tst_platform.cpp` |
 | WIN-006 | HiDPI | done | - | `tests/tst_buttonclick.cpp` |
 | WIN-007 | Metrics update when only the device pixel ratio changes | done | - | `tests/tst_buttonclick.cpp` |
-| WIN-008 | Window focus | done | - | `tests/tst_viewfocus.cpp` |
+| WIN-008 | Window focus | done | - | `tests/tst_viewfocus.cpp`, `tests/tst_widget.cpp` |
 
 ## Input
 
@@ -73,7 +73,7 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | API-002 | Platform channels, C++ calling Dart | partial | Sending is implemented, needs verifying and documenting | - |
 | API-003 | Plugin registration | todo | - | - |
 | API-004 | Platform views | todo | - | - |
-| API-005 | QWidget integration | done | `FlutterWidget`. Tab only leaves Flutter in routes using `TraversalEdgeBehavior.leaveFlutterView`. Only tested on X11 | `tests/tst_widget.cpp` |
+| API-005 | QWidget integration | done | `FlutterWidget`. Tab only leaves Flutter in routes using `TraversalEdgeBehavior.leaveFlutterView`. Flutter can't take the focus from other widgets, call `setFocus()` on the `FlutterWidget` for that. Only tested on X11 | `tests/tst_widget.cpp` |
 | API-006 | QtQuick integration | todo | - | - |
 | API-007 | Install rules and a public CMake target | todo | - | - |
 | API-008 | Destroying `Embedder` shuts down the engine | done | - | `tests/tst_shutdown.cpp` |

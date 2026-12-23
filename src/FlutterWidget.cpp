@@ -36,6 +36,14 @@ FlutterWidget::FlutterWidget(FlutterWindow &window, QWidget *parent)
         focusNextPrevChild(forward);
     });
 
+    connect(&window, &FlutterWindow::focusRequested, this, [this] {
+        const QWidget *focused = QWidget::window()->focusWidget();
+        if (!focused || focused == m_container)
+            m_container->setFocus();
+        else
+            m_flutterWindow->sendViewFocus(kUnfocused); // Otherwise the app shows a cursor
+    });
+
     // QWindowContainer crashes if it outlives its window and is then reparented or loses its top-level
     connect(&window, &QObject::destroyed, this, [this] {
         delete std::exchange(m_container, nullptr);

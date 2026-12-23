@@ -52,6 +52,10 @@ Q_SIGNALS:
     /// TraversalEdgeBehavior.leaveFlutterView, by default the focus wraps around inside Flutter.
     void focusLeft(bool forward);
 
+    /// Flutter wants the focus, but the window is embedded and the focus is outside Flutter.
+    /// Activate the window to accept it.
+    void focusRequested();
+
 protected:
     bool event(QEvent *ev) override;
 
