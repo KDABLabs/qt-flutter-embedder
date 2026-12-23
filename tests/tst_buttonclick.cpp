@@ -66,7 +66,6 @@ private Q_SLOTS:
 
         QTRY_VERIFY(m_app.lastPointerDown());
         const auto timestamp = *m_app.lastPointerDown();
-        QEXPECT_FAIL("", "Pointer timestamps don't use the engine clock", Continue);
         QVERIFY(timestamp >= before && timestamp <= after);
     }
 

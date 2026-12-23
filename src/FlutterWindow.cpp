@@ -108,10 +108,8 @@ void FlutterWindow::sendMouseEventToFlutter(FlutterPointerPhase phase, double x,
 
     event.view_id = m_id;
 
-    event.timestamp =
-        size_t(std::chrono::duration_cast<std::chrono::microseconds>(
-                   std::chrono::high_resolution_clock::now().time_since_epoch())
-                   .count());
+    // In microseconds, while the engine clock is in nanoseconds
+    event.timestamp = size_t(FlutterEngineGetCurrentTime() / 1000);
     FlutterEngineSendPointerEvent(m_embedder.engine(), &event, 1);
 }
 
