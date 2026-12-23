@@ -28,10 +28,14 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | INPUT-005 | Pointer enter and leave | todo | - | - |
 | INPUT-006 | Touch and stylus | todo | - | - |
 | INPUT-007 | Keyboard | done | Only has key tables for Linux | `tests/tst_keyboard.cpp` |
-| INPUT-008 | Text input and IME (`flutter/textinput`) | done | No autofill | `tests/tst_textinput.cpp` |
+| INPUT-008 | Text input and IME (`flutter/textinput`) | done | Real input methods are INPUT-012 to INPUT-014 | `tests/tst_textinput.cpp` |
 | INPUT-009 | Double click | done | - | `tests/tst_buttonclick.cpp` |
 | INPUT-010 | Pointer timestamps use the engine clock | done | `FlutterEngineGetCurrentTime` | `tests/tst_buttonclick.cpp` |
 | INPUT-011 | Keys the app did not handle go back to Qt | todo | Needs the reply to `flutter/keyevent`. Matters for API-005 and API-006 | - |
+| INPUT-012 | Chinese, Japanese and Korean input with IBus | todo | Only tested with simulated input method events. Check the candidate window position too | - |
+| INPUT-013 | Chinese, Japanese and Korean input with Fcitx 5 | todo | Needs its Qt plugin | - |
+| INPUT-014 | Keyboard and input methods on Wayland | todo | Only tested on X11 | - |
+| INPUT-015 | Autofill | todo | `TextInput.requestAutofill` | - |
 
 ## Rendering
 
