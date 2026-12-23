@@ -306,6 +306,12 @@ bool Embedder::runFlutter(int argc, char **argv, const std::string &project_path
         // qWarning() << "channelUpdateCallback";
     };
 
+    FlutterViewFocusChangeRequestCallback viewFocusCallback = [](const FlutterViewFocusChangeRequest *request, void *user_data) {
+        auto window = reinterpret_cast<Embedder *>(user_data)->windowForId(request->view_id);
+        if (window && request->state == kFocused)
+            window->handleFocusRequest(request->direction);
+    };
+
     FlutterTaskRunnerDescription platformTaskRunner = {};
     platformTaskRunner.struct_size = sizeof(FlutterTaskRunnerDescription);
     platformTaskRunner.user_data = this;
@@ -356,7 +362,8 @@ bool Embedder::runFlutter(int argc, char **argv, const std::string &project_path
         .aot_data = aot_data,
         .dart_entrypoint_argc = argc,
         .dart_entrypoint_argv = argv,
-        .channel_update_callback = channelUpdateCallback
+        .channel_update_callback = channelUpdateCallback,
+        .view_focus_change_request_callback = viewFocusCallback
     };
 
     FlutterEngineResult result =

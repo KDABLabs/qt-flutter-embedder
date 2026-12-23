@@ -61,6 +61,11 @@ class _ButtonAppState extends State<ButtonApp> with WidgetsBindingObserver {
     return false;
   }
 
+  @override
+  void didChangeViewFocus(ui.ViewFocusEvent event) =>
+      _channel.invokeMethod<void>('viewFocus',
+          '${event.viewId} ${event.state.name} ${event.direction.name}');
+
   // Also called when views are added or removed
   @override
   void didChangeMetrics() => setState(() {});

@@ -18,6 +18,7 @@
 
 #include <QDebug>
 #include <QInputMethodEvent>
+#include <QGuiApplication>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMouseEvent>
@@ -298,6 +299,38 @@ void FlutterWindow::onKeyReply(const PendingInput &message, bool handled)
     sendPendingInput();
 }
 
+void FlutterWindow::sendViewFocus(FlutterViewFocusState state, FlutterViewFocusDirection direction)
+{
+    if (!m_embedder.engine())
+        return;
+
+    FlutterViewFocusEvent event = {};
+    event.struct_size = sizeof(event);
+    event.view_id = m_id;
+    event.state = state;
+    event.direction = direction;
+    if (FlutterEngineSendViewFocusEvent(m_embedder.engine(), &event) != kSuccess)
+        qWarning() << "FlutterWindow: Failed to send view focus event";
+}
+
+void FlutterWindow::handleFocusRequest(FlutterViewFocusDirection direction)
+{
+    // Flutter drops the focus events sent before it built the view, so it can ask for what it already has
+    if (QGuiApplication::focusWindow() == this)
+        sendViewFocus(kFocused, direction);
+    else if (isVisible())
+        requestActivate();
+}
+
+void FlutterWindow::focusInEvent(QFocusEvent *ev)
+{
+    sendViewFocus(kFocused,
+                  ev->reason() == Qt::TabFocusReason           ? kForward
+                      : ev->reason() == Qt::BacktabFocusReason ? kBackward
+                                                               : kUndefined);
+    QWindow::focusInEvent(ev);
+}
+
 void FlutterWindow::focusOutEvent(QFocusEvent *ev)
 {
     // Their releases will go to another window
@@ -310,6 +343,7 @@ void FlutterWindow::focusOutEvent(QFocusEvent *ev)
                        .synthesized = true });
     }
 
+    sendViewFocus(kUnfocused);
     QWindow::focusOutEvent(ev);
 }
 

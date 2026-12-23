@@ -15,7 +15,7 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | WIN-005 | Closing the last window shuts down the engine | done | The app can veto it, see DESK-001 | `tests/tst_closewindow.cpp`, `tests/tst_platform.cpp` |
 | WIN-006 | HiDPI | done | - | - |
 | WIN-007 | Metrics update when only the device pixel ratio changes | todo | - | - |
-| WIN-008 | Window focus | todo | `FlutterEngineSendViewFocusEvent` | - |
+| WIN-008 | Window focus | done | - | `tests/tst_viewfocus.cpp` |
 
 ## Input
 

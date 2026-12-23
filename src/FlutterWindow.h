@@ -61,6 +61,8 @@ protected:
 
     void sendKeyEventToFlutter(QKeyEvent *ev);
 
+    void focusInEvent(QFocusEvent *ev) override;
+
     void focusOutEvent(QFocusEvent *ev) override;
 
     void closeEvent(QCloseEvent *ev) override;
@@ -68,6 +70,10 @@ protected:
 private:
     friend class Embedder;
     void sendSizeMetrics(QSize);
+    void sendViewFocus(FlutterViewFocusState, FlutterViewFocusDirection = kUndefined);
+
+    /// Flutter moved its focus to this window
+    void handleFocusRequest(FlutterViewFocusDirection);
     struct PendingInput
     {
         FlutterKeyEventType type = kFlutterKeyEventTypeDown;

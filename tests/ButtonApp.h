@@ -140,6 +140,12 @@ public:
                 return;
             }
 
+            if (call.method_name() == "viewFocus") {
+                m_viewFocus << QString::fromStdString(std::get<std::string>(*call.arguments()));
+                result->Success();
+                return;
+            }
+
             if (call.method_name() == "exitRequested") {
                 ++m_exitRequests;
                 result->Success(flutter::EncodableValue(m_allowExit));
@@ -195,6 +201,17 @@ public:
         invoke(channelName, method, args, [result](const QJsonValue &value) { *result = value; });
         (void)QTest::qWaitFor([&] { return !result->isUndefined(); });
         return *result;
+    }
+
+    /// The focus events the framework dispatched, as "<view> <state> <direction>"
+    QStringList viewFocus() const
+    {
+        return m_viewFocus;
+    }
+
+    void resetViewFocus()
+    {
+        m_viewFocus.clear();
     }
 
     /// How many times the app was asked if it can exit
@@ -305,11 +322,15 @@ public:
     static bool focusField(QWindow &window, Field field)
     {
         click(window, fieldCenter(window, field));
-        return QTest::qWaitFor([&window] {
-            QInputMethodQueryEvent query(Qt::ImEnabled);
-            QCoreApplication::sendEvent(&window, &query);
-            return query.value(Qt::ImEnabled).toBool();
-        });
+        return QTest::qWaitFor([&window] { return hasTextFocus(window); });
+    }
+
+    /// Returns whether a text field of this window is ready for text
+    static bool hasTextFocus(QWindow &window)
+    {
+        QInputMethodQueryEvent query(Qt::ImEnabled);
+        QCoreApplication::sendEvent(&window, &query);
+        return query.value(Qt::ImEnabled).toBool();
     }
 
     /// QTest::keyClick() doesn't set the native codes
@@ -342,6 +363,7 @@ private:
     QStringList m_deltas;
     QList<Pointer> m_pointers;
     double m_scrollOffset = 0;
+    QStringList m_viewFocus;
     int m_exitRequests = 0;
     bool m_allowExit = true;
 };
