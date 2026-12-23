@@ -10,6 +10,7 @@
 */
 
 #include "src/Embedder.h"
+#include "src/FlutterWidget.h"
 #include "src/FlutterWindow.h"
 
 #include "flutter/encodable_value.h"
@@ -18,6 +19,10 @@
 #include <QThread>
 #include <QDebug>
 #include <QCommandLineParser>
+#include <QDockWidget>
+#include <QLineEdit>
+#include <QMainWindow>
+#include <QToolBar>
 
 #include <string>
 
@@ -98,7 +103,10 @@ int main(int argc, char **argv)
     QCommandLineOption useVulkanOpt = { { "v", "vulkan" }, "Explicitly request Vulkan instead of the default" };
     QCommandLineOption useImpellerOpt = { { "i", "enable-impeller" }, "Enable Impeller rendering backend" };
 
+    QCommandLineOption useWidgetsOpt = { { "w", "widgets" }, "Show Flutter inside a QWidget UI" };
+
     parser.addOption(enableMultiWindowOpt);
+    parser.addOption(useWidgetsOpt);
     parser.addOption(useGLESopt);
     parser.addOption(useGLopt);
     parser.addOption(useVulkanOpt);
@@ -118,6 +126,9 @@ int main(int argc, char **argv)
     Embedder::Features features = {};
     if (parser.isSet(enableMultiWindowOpt))
         features |= Embedder::Feature::MultiWindow;
+
+    if (parser.isSet(useWidgetsOpt))
+        features |= Embedder::Feature::Embedded;
 
     if (parser.isSet(useGLESopt))
         features |= Embedder::Feature::GLES;
@@ -162,9 +173,25 @@ int main(int argc, char **argv)
         return -1;
     }
 
+    FlutterWindow *secondWindow = nullptr;
     if (embedder.isMultiWindowMode()) {
         qDebug() << "Adding Window";
-        embedder.addWindow();
+        secondWindow = embedder.addWindow();
+    }
+
+    QMainWindow mainWindow;
+    if (parser.isSet(useWidgetsOpt)) {
+        auto toolBar = mainWindow.addToolBar("Qt");
+        toolBar->addAction("Quit", &app, &QCoreApplication::quit);
+        toolBar->addWidget(new QLineEdit("A QLineEdit"));
+        mainWindow.setCentralWidget(new FlutterWidget(embedder.mainWindow()));
+        if (secondWindow) {
+            auto dock = new QDockWidget("Second view");
+            dock->setWidget(new FlutterWidget(*secondWindow));
+            mainWindow.addDockWidget(Qt::RightDockWidgetArea, dock);
+        }
+        mainWindow.resize(1200, 800);
+        mainWindow.show();
     }
     return QApplication::exec();
 }

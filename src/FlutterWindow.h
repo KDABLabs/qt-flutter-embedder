@@ -12,6 +12,7 @@
 #pragma once
 
 #include <QHash>
+#include <QMutex>
 #include <QQueue>
 #include <QWindow>
 
@@ -29,6 +30,7 @@ class FlutterWindow : public QWindow
     Q_OBJECT
 public:
     explicit FlutterWindow(Embedder &);
+    ~FlutterWindow() override;
 
     /// Returns the window id inside Flutter
     /// ids are sequential, the first window has id 0
@@ -37,8 +39,17 @@ public:
     /// Returns the OpenGL context
     QOpenGLContext *glContext() const;
 
-    /// Convenience method to make the window's GL context current
+    /// Convenience method to make the window's GL context current.
+    /// Uses an offscreen surface while the window doesn't have one.
     bool makeCurrent();
+
+    /// Does nothing while the window doesn't have a surface
+    void swapBuffers();
+
+Q_SIGNALS:
+    /// Tab or backtab was pressed in the last or first Flutter widget. Only happens in routes using
+    /// TraversalEdgeBehavior.leaveFlutterView, by default the focus wraps around inside Flutter.
+    void focusLeft(bool forward);
 
 protected:
     bool event(QEvent *ev) override;
@@ -69,6 +80,14 @@ protected:
 
 private:
     friend class Embedder;
+    friend class FlutterWidget;
+
+    /// Takes the window back from its container, which would otherwise delete it
+    void detach();
+    /// Called when its FlutterWidget is destroyed
+    void release();
+    void setNextFocusReason(Qt::FocusReason);
+
     void sendSizeMetrics(QSize);
     void sendViewFocus(FlutterViewFocusState, FlutterViewFocusDirection = kUndefined);
 
@@ -95,8 +114,12 @@ private:
     Embedder &m_embedder;
     const FlutterViewId m_id;
     bool m_closed = false;
+    QMutex m_surfaceMutex; // The raster thread can be using the surface when Qt destroys it
+    bool m_hasSurface = false;
+    bool m_canSwap = false; // Whether the frame started on the current surface
     QHash<quint64, quint64> m_pressedKeys; // physical to logical
     QQueue<PendingInput> m_pendingInput;
     bool m_waitingForKeyReply = false;
+    Qt::FocusReason m_nextFocusReason = Qt::NoFocusReason;
 };
 }

@@ -84,7 +84,13 @@ class _ButtonAppState extends State<ButtonApp> with WidgetsBindingObserver {
       for (final view in WidgetsBinding.instance.platformDispatcher.views)
         View(
             view: view,
-            child: const MaterialApp(title: 'Button App', home: ButtonPage())),
+            child: MaterialApp(
+                title: 'Button App',
+                onGenerateRoute: (settings) => MaterialPageRoute<void>(
+                    settings: settings,
+                    traversalEdgeBehavior:
+                        TraversalEdgeBehavior.leaveFlutterView,
+                    builder: (_) => const ButtonPage()))),
     ]);
   }
 }

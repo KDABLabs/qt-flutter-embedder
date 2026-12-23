@@ -22,8 +22,11 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMouseEvent>
+#include <QOffscreenSurface>
 #include <QOpenGLContext>
 #include <QPointer>
+
+#include <private/qinputcontrol_p.h>
 
 #include <utility>
 
@@ -97,9 +100,53 @@ FlutterWindow::FlutterWindow(Embedder &embedder)
     });
 }
 
+FlutterWindow::~FlutterWindow()
+{
+    detach();
+}
+
+void FlutterWindow::detach()
+{
+    hide();
+    setParent(nullptr);
+}
+
+void FlutterWindow::release()
+{
+    detach();
+    m_embedder.releaseWindow(*this);
+}
+
+void FlutterWindow::setNextFocusReason(Qt::FocusReason reason)
+{
+    m_nextFocusReason = reason;
+}
+
 bool FlutterWindow::event(QEvent *ev)
 {
     switch (ev->type()) {
+    case QEvent::PlatformSurface: {
+        // Closing the top-level destroys the surface of an embedded window
+        const auto type = static_cast<QPlatformSurfaceEvent *>(ev)->surfaceEventType();
+        const bool created = type == QPlatformSurfaceEvent::SurfaceCreated;
+        {
+            QMutexLocker locker(&m_surfaceMutex);
+            m_hasSurface = created;
+            m_canSwap = false;
+        }
+        // The frames rendered without it were lost
+        if (created && m_embedder.engine())
+            FlutterEngineScheduleFrame(m_embedder.engine());
+        break;
+    }
+    case QEvent::ShortcutOverride:
+        // Otherwise the shortcuts of the surrounding widgets steal keys like Ctrl+C from the text fields
+        if (m_embedder.m_textInput->query(m_id, Qt::ImEnabled).toBool()
+            && QInputControl::isCommonTextEditShortcut(static_cast<QKeyEvent *>(ev))) {
+            ev->accept();
+            return true;
+        }
+        break;
     case QEvent::InputMethodQuery: {
         auto queryEvent = static_cast<QInputMethodQueryEvent *>(ev);
         const auto queries = queryEvent->queries();
@@ -184,6 +231,10 @@ void FlutterWindow::keyReleaseEvent(QKeyEvent *ev)
 
 void FlutterWindow::mousePressEvent(QMouseEvent *ev)
 {
+    // Window managers only activate top-levels
+    if (!isTopLevel() && QGuiApplication::focusWindow() != this)
+        requestActivate();
+
     m_embedder.m_pointerInput->handleMouseEvent(*this, *ev);
 }
 
@@ -303,6 +354,13 @@ void FlutterWindow::onKeyReply(const PendingInput &message, bool handled)
         m_embedder.m_textInput->handleKeyPress(m_id, message.qtKey, message.modifiers, message.text);
 
     sendPendingInput();
+
+    const bool isTab = message.qtKey == Qt::Key_Tab || message.qtKey == Qt::Key_Backtab;
+    if (isTab && !handled && message.type != kFlutterKeyEventTypeUp
+        && !(message.modifiers & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))
+        && QGuiApplication::focusWindow() == this) {
+        Q_EMIT focusLeft(message.qtKey == Qt::Key_Tab && !(message.modifiers & Qt::ShiftModifier));
+    }
 }
 
 void FlutterWindow::sendViewFocus(FlutterViewFocusState state, FlutterViewFocusDirection direction)
@@ -330,10 +388,12 @@ void FlutterWindow::handleFocusRequest(FlutterViewFocusDirection direction)
 
 void FlutterWindow::focusInEvent(QFocusEvent *ev)
 {
+    const auto nextReason = std::exchange(m_nextFocusReason, Qt::NoFocusReason);
+    const auto reason = nextReason == Qt::NoFocusReason ? ev->reason() : nextReason;
     sendViewFocus(kFocused,
-                  ev->reason() == Qt::TabFocusReason           ? kForward
-                      : ev->reason() == Qt::BacktabFocusReason ? kBackward
-                                                               : kUndefined);
+                  reason == Qt::TabFocusReason           ? kForward
+                      : reason == Qt::BacktabFocusReason ? kBackward
+                                                         : kUndefined);
     QWindow::focusInEvent(ev);
 }
 
@@ -370,5 +430,16 @@ QOpenGLContext *FlutterWindow::glContext() const
 
 bool FlutterWindow::makeCurrent()
 {
-    return glContext()->makeCurrent(this);
+    QMutexLocker locker(&m_surfaceMutex);
+    m_canSwap = m_hasSurface;
+    if (m_hasSurface)
+        return glContext()->makeCurrent(this);
+    return glContext()->makeCurrent(m_embedder.m_fallbackSurface);
+}
+
+void FlutterWindow::swapBuffers()
+{
+    QMutexLocker locker(&m_surfaceMutex);
+    if (m_canSwap && glContext()->surface() == this)
+        glContext()->swapBuffers(this);
 }

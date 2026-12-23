@@ -54,7 +54,8 @@ public:
         GL = 8, /// Explicitly request GL instead of the default
         Metal = 16, /// Metal. Only available on macOS
         Vulkan = 32,
-        Impeller = 64
+        Impeller = 64,
+        Embedded = 128 /// The windows start hidden, to be shown by a FlutterWidget
     };
     Q_DECLARE_FLAGS(Features, Feature)
 
@@ -109,6 +110,7 @@ private:
     /// Returns whether the app was asked, in which case the window closes later, if the app agrees
     bool confirmClose(FlutterWindow &);
     void removeView(FlutterWindow &);
+    void releaseWindow(FlutterWindow &);
     void destroyWindow(FlutterWindow *);
     void shutdown();
     void updateLifecycleState();
@@ -117,6 +119,7 @@ private:
     QOpenGLContext *m_glContext = nullptr;
     QOpenGLContext *m_textureGlContext = nullptr;
     QOffscreenSurface *m_offscreenSurface = nullptr;
+    QOffscreenSurface *m_fallbackSurface = nullptr; // For the raster thread, while a window has no surface
     _FlutterEngine *m_flutterEngine = nullptr;
     FlutterCompositor m_flutterCompositor;
     QVector<FlutterWindow *> m_windows;

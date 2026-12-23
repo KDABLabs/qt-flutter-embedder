@@ -54,8 +54,9 @@ Embedder::Embedder(Features features)
     : m_features(features)
 {
     auto window = new FlutterWindow(*this);
-    window->show();
     window->resize(1000, 1000);
+    if (!(features & Feature::Embedded))
+        window->show();
     m_windows << window;
 
     m_state.messenger = FlutterDesktopMessengerReferenceOwner(
@@ -85,6 +86,7 @@ Embedder::~Embedder()
     delete m_textureGlContext;
     delete m_glContext;
     delete m_offscreenSurface;
+    delete m_fallbackSurface;
 }
 
 size_t Embedder::timestamp()
@@ -152,8 +154,7 @@ bool Embedder::runFlutter(int argc, char **argv, const std::string &project_path
         auto embedder = reinterpret_cast<Embedder *>(userdata);
         Q_ASSERT(!embedder->isMultiWindowMode());
 
-        auto &window = embedder->mainWindow();
-        embedder->glContext()->swapBuffers(&window);
+        embedder->mainWindow().swapBuffers();
         return true;
     };
 
@@ -226,7 +227,7 @@ bool Embedder::runFlutter(int argc, char **argv, const std::string &project_path
             auto embedder = reinterpret_cast<Embedder *>(info->user_data);
             auto window = embedder->windowForId(info->view_id);
             if (window)
-                embedder->glContext()->swapBuffers(window);
+                window->swapBuffers();
             return true;
         };
 
@@ -397,6 +398,10 @@ void Embedder::createGLContexts()
     if (!m_glContext->create())
         qFatal("Could not create opengl context");
 
+    m_fallbackSurface = new QOffscreenSurface();
+    m_fallbackSurface->setFormat(m_glContext->format());
+    m_fallbackSurface->create();
+
     m_textureGlContext = new QOpenGLContext();
     m_textureGlContext->setFormat(surfaceFormat());
     m_textureGlContext->setShareContext(m_glContext);
@@ -489,7 +494,8 @@ FlutterWindow *Embedder::addWindow()
 
             // re-thread
             QMetaObject::invokeMethod(window, [window] {
-                window->show();
+                if (!(window->m_embedder.m_features & Feature::Embedded))
+                    window->show();
             });
 
         } else {
@@ -587,6 +593,16 @@ void Embedder::removeView(FlutterWindow &window)
 
     if (FlutterEngineRemoveView(m_flutterEngine, &info) != kSuccess)
         qCWarning(qtembedder) << "Embedder: Error removing view";
+}
+
+void Embedder::releaseWindow(FlutterWindow &window)
+{
+    // The implicit view can't be removed
+    if (!m_flutterEngine || window.id() == 0 || window.m_closed)
+        return;
+
+    window.m_closed = true;
+    removeView(window);
 }
 
 void Embedder::destroyWindow(FlutterWindow *window)

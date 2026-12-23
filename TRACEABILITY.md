@@ -73,7 +73,7 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | API-002 | Platform channels, C++ calling Dart | partial | Sending is implemented, needs verifying and documenting | - |
 | API-003 | Plugin registration | todo | - | - |
 | API-004 | Platform views | todo | - | - |
-| API-005 | QWidget integration | todo | - | - |
+| API-005 | QWidget integration | done | `FlutterWidget`. Tab only leaves Flutter in routes using `TraversalEdgeBehavior.leaveFlutterView`. Only tested on X11 | `tests/tst_widget.cpp` |
 | API-006 | QtQuick integration | todo | - | - |
 | API-007 | Install rules and a public CMake target | todo | - | - |
 | API-008 | Destroying `Embedder` shuts down the engine | done | - | `tests/tst_shutdown.cpp` |

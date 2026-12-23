@@ -13,6 +13,7 @@ Can be used to launch a 100% flutter app or to integrate flutter into an existin
 - OpenGLES
 - OpenGL (with a patched flutter engine)
 - QWindow
+- QWidget
 - Platform Channels (Dart calling C++)
 
 ## To-do
@@ -20,7 +21,7 @@ Can be used to launch a 100% flutter app or to integrate flutter into an existin
 - Platform Channels (C++ calling Dart)
 - Plugin registration
 - Vulkan / Metal / D3D
-- Integrate into QWidget or QtQuick
+- Integrate into QtQuick
 
 ## Instructions
 
@@ -32,6 +33,18 @@ cmake --build build-dev
 ./build_example.sh
 ./build-dev/qtembedder -m -e examples/default_counter_app
 ```
+
+## Embedding in a QWidget UI
+
+```cpp
+Embedder embedder(Embedder::Feature::Embedded);
+embedder.runFlutter(argc, argv, projectPath, icuPath);
+mainWindow.setCentralWidget(new FlutterWidget(embedder.mainWindow()));
+```
+
+See the setup `main.cpp` does before creating the `Embedder`, and add `-w` to the command above to see it running.
+
+By default Tab wraps around inside Flutter. To let it continue to the next QWidget, use `traversalEdgeBehavior: TraversalEdgeBehavior.leaveFlutterView` in your `MaterialPageRoute`.
 
 ## Troubleshooting
 
