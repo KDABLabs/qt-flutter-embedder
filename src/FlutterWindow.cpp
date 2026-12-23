@@ -213,7 +213,7 @@ void FlutterWindow::sendKeyEventToFlutter(QKeyEvent *ev)
     sendRawKeyEventToFlutter(ev, logical);
 }
 
-/// The framework holds the FlutterKeyEvents until it gets the legacy message
+/// The framework holds the FlutterKeyEvents until it gets the legacy message, see https://github.com/flutter/flutter/issues/132433
 void FlutterWindow::sendRawKeyEventToFlutter(QKeyEvent *ev, quint64 logical)
 {
     int modifiers = 0; // GDK's bits, as the toolkit is gtk

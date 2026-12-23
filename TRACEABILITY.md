@@ -31,6 +31,7 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | INPUT-008 | Text input and IME (`flutter/textinput`) | todo | - | - |
 | INPUT-009 | Double click | done | - | `tests/tst_buttonclick.cpp` |
 | INPUT-010 | Pointer timestamps use the engine clock | done | `FlutterEngineGetCurrentTime` | `tests/tst_buttonclick.cpp` |
+| INPUT-011 | Keys the app did not handle go back to Qt | todo | Needs the reply to `flutter/keyevent`. Matters for API-005 and API-006 | - |
 
 ## Rendering
 
