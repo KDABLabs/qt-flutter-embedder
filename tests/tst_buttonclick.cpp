@@ -52,6 +52,13 @@ private Q_SLOTS:
         QCOMPARE(m_app.clicks(0), 1);
     }
 
+    // INPUT-009
+    void doubleClickButton()
+    {
+        QTest::mouseDClick(&window(), Qt::LeftButton, {}, ButtonApp::center(window()));
+        QTRY_COMPARE(m_app.clicks(0), 2);
+    }
+
     // INPUT-010
     void pointerTimestamp()
     {

@@ -88,6 +88,7 @@ void FlutterWindow::mouseReleaseEvent(QMouseEvent *ev)
 
 void FlutterWindow::mouseDoubleClickEvent(QMouseEvent *)
 {
+    // Qt already sent a press for it, a second one would abort the engine
 }
 
 void FlutterWindow::mouseMoveEvent(QMouseEvent *ev)

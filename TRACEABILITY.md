@@ -29,7 +29,7 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | INPUT-006 | Touch and stylus | todo | - | - |
 | INPUT-007 | Keyboard | partial | Sends wrong key codes and timestamps, see [PLAN.md](PLAN.md) | - |
 | INPUT-008 | Text input and IME (`flutter/textinput`) | todo | - | - |
-| INPUT-009 | Double click | todo | The second press is dropped, see [PLAN.md](PLAN.md) | - |
+| INPUT-009 | Double click | done | - | `tests/tst_buttonclick.cpp` |
 | INPUT-010 | Pointer timestamps use the engine clock | done | `FlutterEngineGetCurrentTime` | `tests/tst_buttonclick.cpp` |
 
 ## Rendering
