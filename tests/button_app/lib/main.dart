@@ -49,11 +49,19 @@ class _ButtonPageState extends State<ButtonPage> {
   void _report(String event) =>
       _channel.invokeMethod<void>(event, View.of(context).viewId);
 
+  void _reportButtons(PointerEvent event) =>
+      _channel.invokeMethod<void>('buttons', event.buttons);
+
   @override
   Widget build(BuildContext context) {
     return Listener(
-      onPointerDown: (event) => _channel.invokeMethod<void>(
-          'pointerDown', event.timeStamp.inMicroseconds),
+      onPointerDown: (event) {
+        _channel.invokeMethod<void>(
+            'pointerDown', event.timeStamp.inMicroseconds);
+        _reportButtons(event);
+      },
+      onPointerMove: _reportButtons,
+      onPointerUp: _reportButtons,
       child: Scaffold(
         body: Center(
           child: SizedBox(

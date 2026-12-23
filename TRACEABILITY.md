@@ -23,7 +23,7 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 |---|---|---|---|---|
 | INPUT-001 | Left mouse click | done | - | `tests/tst_buttonclick.cpp` |
 | INPUT-002 | Mouse hover and drag | todo | - | - |
-| INPUT-003 | Right, middle, back and forward buttons | todo | Every button is sent as a plain press, so a right click acts as a left click | - |
+| INPUT-003 | Right, middle, back and forward buttons | todo | Every button is sent as a plain press, so a right click acts as a left click | `tests/tst_buttonclick.cpp` |
 | INPUT-004 | Scroll wheel and trackpad | todo | - | - |
 | INPUT-005 | Pointer enter and leave | todo | - | - |
 | INPUT-006 | Touch and stylus | todo | - | - |

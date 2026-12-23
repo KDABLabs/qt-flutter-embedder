@@ -48,6 +48,8 @@ public:
                 ++m_clicks[arg];
             else if (call.method_name() == "pointerDown")
                 m_lastPointerDown = std::chrono::microseconds(arg);
+            else if (call.method_name() == "buttons")
+                m_buttons << int(arg);
             result->Success();
         });
 
@@ -77,8 +79,15 @@ public:
         return m_lastPointerDown;
     }
 
+    /// The pressed buttons in each pointer down, move and up event Flutter got
+    QList<int> buttons() const
+    {
+        return m_buttons;
+    }
+
     void resetClicks()
     {
+        m_buttons.clear();
         m_clicks.clear();
         m_lastPointerDown.reset();
     }
@@ -98,6 +107,7 @@ private:
     QSet<FlutterViewId> m_ready;
     QHash<FlutterViewId, int> m_clicks;
     std::optional<std::chrono::microseconds> m_lastPointerDown;
+    QList<int> m_buttons;
 };
 
 template<typename Test>
