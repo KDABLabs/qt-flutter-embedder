@@ -19,3 +19,7 @@ Features are tracked in [TRACEABILITY.md](TRACEABILITY.md).
 - The offscreen QPA can't run Flutter: it creates GLX contexts. The engine segfaults in
   `GrGLExtensions::init`, and `Embedder::dumpGLInfo` asserts on the missing EGL display.
   The tests use Xvfb with `xcb_egl`.
+- Impeller renders nothing in multi-window mode: the engine doesn't implement
+  `kFlutterOpenGLTargetTypeSurface` backing stores for it
+  ([flutter#151670](https://github.com/flutter/flutter/issues/151670)). It does support
+  `kFlutterOpenGLTargetTypeFramebuffer`, so we could render to an FBO and blit it to the window.

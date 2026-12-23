@@ -30,11 +30,14 @@ private Q_SLOTS:
         QTest::newRow("gl") << Embedder::Features(Feature::GL) << false;
         QTest::newRow("gles") << Embedder::Features(Feature::GLES) << true;
         QTest::newRow("gl-multiwindow") << (Embedder::Features(Feature::GL) | Feature::MultiWindow) << false;
+        QTest::newRow("impeller-gl") << (Embedder::Features(Feature::GL) | Feature::Impeller) << false;
+        QTest::newRow("impeller-gles") << (Embedder::Features(Feature::GLES) | Feature::Impeller) << true;
     }
 
     // RENDER-002
     // RENDER-003
     // RENDER-004
+    // RENDER-008
     // INFRA-009
     void testImage()
     {

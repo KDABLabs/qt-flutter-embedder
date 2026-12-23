@@ -147,8 +147,10 @@ public:
         });
 
         std::string arg0 = "button_app";
-        char *argv[] = { arg0.data(), nullptr };
-        return m_embedder->runFlutter(1, argv, BUTTON_APP_DIR, FLUTTER_ICUDTL);
+        std::string impeller = "--enable-impeller=true";
+        const bool useImpeller = features & KDAB::Embedder::Feature::Impeller;
+        char *argv[] = { arg0.data(), useImpeller ? impeller.data() : nullptr, nullptr };
+        return m_embedder->runFlutter(useImpeller ? 2 : 1, argv, BUTTON_APP_DIR, FLUTTER_ICUDTL);
     }
 
     KDAB::Embedder &embedder() const

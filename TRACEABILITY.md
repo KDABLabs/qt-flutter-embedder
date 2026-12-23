@@ -48,7 +48,7 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | RENDER-005 | Vsync | todo | `vsync_callback` | - |
 | RENDER-006 | Display info and refresh rate | todo | `FlutterEngineNotifyDisplayUpdate` | - |
 | RENDER-007 | External textures | todo | The registrar functions are stubs | - |
-| RENDER-008 | Impeller | partial | Crashes | - |
+| RENDER-008 | Impeller | partial | Nothing renders in multi-window mode ([flutter#151670](https://github.com/flutter/flutter/issues/151670)) | `tests/tst_image.cpp` |
 | RENDER-009 | Vulkan | todo | - | - |
 | RENDER-010 | Metal | todo | - | - |
 | RENDER-011 | Direct3D | todo | - | - |
