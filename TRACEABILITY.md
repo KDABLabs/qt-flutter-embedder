@@ -57,7 +57,7 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 
 | ID | Feature | Status | Notes | Tests |
 |---|---|---|---|---|
-| DESK-001 | Clipboard, app title and app exit (`flutter/platform`) | done | The title goes to the main window, as Flutter doesn't say which view it's for | `tests/tst_platform.cpp` |
+| DESK-001 | Clipboard, app title and app exit (`flutter/platform`) | done | The title goes to the main window, as Flutter doesn't say which view it's for. The app can veto `QCoreApplication::quit()`, but not `exit()` nor closing the window around a `FlutterWidget` | `tests/tst_platform.cpp`, `tests/tst_quit.cpp`, `tests/tst_widget.cpp` |
 | DESK-002 | Mouse cursor shapes (`flutter/mousecursor`) | done | Qt has no zoom, context menu or disappearing cursors, they show the arrow | `tests/tst_pointer.cpp` |
 | DESK-003 | App lifecycle (`flutter/lifecycle`) | done | Resumed, inactive and hidden. Wayland doesn't tell when a window is minimized | `tests/tst_lifecycle.cpp` |
 | DESK-004 | Dark mode and text scale (`flutter/settings`) | todo | - | - |

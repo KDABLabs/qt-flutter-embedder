@@ -86,7 +86,7 @@ target_include_directories(
          3rdparty/flutter/engine/src/flutter/shell/platform/common/client_wrapper/include/
          3rdparty/flutter/engine/src/flutter/..)
 
-add_library(qtembedder_core STATIC src/Embedder.cpp src/FlutterWindow.cpp src/FlutterWidget.cpp src/TextInput.cpp src/PointerInput.cpp
+add_library(qtembedder_core STATIC src/Embedder.cpp src/FlutterWindow.cpp src/FlutterWidget.cpp src/TextInput.cpp src/PointerInput.cpp src/QuitHandler.cpp
                                    src/PlatformChannel.cpp
                                    src/3rdparty/flutter/glfw_shell.cpp
                                    src/3rdparty/flutter/key_mapping.cpp)

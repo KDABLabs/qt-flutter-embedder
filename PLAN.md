@@ -13,9 +13,9 @@ Features are tracked in [TRACEABILITY.md](TRACEABILITY.md).
 - [x] `download_engine.sh` only finds the 30 newest releases
 - [x] Only the first `Embedder` in a process renders, as the window ids are global
 - [x] Images have the wrong colors with the resource context, the GL contexts don't share textures
-- [ ] `QApplication::quit()` doesn't work with several windows open: closing one that isn't the last is refused, which cancels the quit
-- [ ] `quit()` in a `QGuiApplication` with `quitOnLastWindowClosed` off closes the window but leaves the process running, as the close waits for the app's reply
-- [ ] `QApplication::quit()` doesn't ask the app, so it can't veto it
+- [x] `QApplication::quit()` doesn't work with several windows open: closing one that isn't the last is refused, which cancels the quit
+- [x] `quit()` in a `QGuiApplication` with `quitOnLastWindowClosed` off closes the window but leaves the process running, as the close waits for the app's reply
+- [x] `QApplication::quit()` doesn't ask the app, so it can't veto it
 - [ ] An embedded view takes the focus from the widgets around it when it starts, or whenever Flutter requests focus
 - [ ] `mainWindow()` reads `m_windows` in the raster thread without the mutex
 - [ ] The debug engine aborts if the mouse enters and leaves the window before `runFlutter()`

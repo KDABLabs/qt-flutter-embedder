@@ -166,9 +166,7 @@ private Q_SLOTS:
         m_app.setAllowExit(allow);
         QTimer::singleShot(0, qApp, &QCoreApplication::quit);
 
-        QEXPECT_FAIL("vetoed", "The app is not asked", Abort);
         QCOMPARE(execApp(), exitCode);
-        QEXPECT_FAIL("allowed", "The app is not asked", Abort);
         QCOMPARE(m_app.exitRequests(), oldRequests + 1);
         QVERIFY(window().isVisible());
     }

@@ -39,7 +39,6 @@ private Q_SLOTS:
     void oneWindow()
     {
         quitLater();
-        QEXPECT_FAIL("", "The close is refused, which cancels the quit", Abort);
         QCOMPARE(execApp(), 0);
         QCOMPARE(m_app->exitRequests(), 1);
     }
@@ -51,7 +50,6 @@ private Q_SLOTS:
         QVERIFY(addWindow());
 
         quitLater();
-        QEXPECT_FAIL("", "The close is refused, which cancels the quit", Abort);
         QCOMPARE(execApp(), 0);
         QCOMPARE(m_app->exitRequests(), 1);
     }
@@ -64,7 +62,6 @@ private Q_SLOTS:
         QVERIFY(!window().isVisible());
 
         quitLater();
-        QEXPECT_FAIL("", "The close is refused, which cancels the quit", Abort);
         QCOMPARE(execApp(), 0);
         QCOMPARE(m_app->exitRequests(), 1);
     }
@@ -79,7 +76,6 @@ private Q_SLOTS:
         quitLater();
         quitLater();
         QCOMPARE(execApp(), s_stillRunning);
-        QEXPECT_FAIL("", "The app is not asked", Abort);
         QCOMPARE(m_app->exitRequests(), 1);
         QVERIFY(window().isVisible());
         QVERIFY(secondary->isVisible());
@@ -97,7 +93,6 @@ private Q_SLOTS:
     {
         QTimer::singleShot(0, &window(), &QWindow::close);
         quitLater();
-        QEXPECT_FAIL("", "The close is refused, which cancels the quit", Abort);
         QCOMPARE(execApp(), 0);
         QCOMPARE(m_app->exitRequests(), 1);
     }
@@ -113,7 +108,6 @@ private Q_SLOTS:
         quitLater();
         QCOMPARE(execApp(), s_stillRunning);
         QCOMPARE(m_app->exitRequests(), 1);
-        QEXPECT_FAIL("", "The app is not asked", Abort);
         QCOMPARE(other.exitRequests(), 1);
 
         other.setAllowExit(true);
@@ -128,7 +122,6 @@ private Q_SLOTS:
     {
         quitLater();
         QTimer::singleShot(0, this, [this] { m_app.reset(); });
-        QEXPECT_FAIL("", "The close is refused, which cancels the quit", Abort);
         QCOMPARE(execApp(), 0);
     }
 

@@ -13,6 +13,7 @@
 #include "FlutterWindow.h"
 #include "PlatformChannel.h"
 #include "PointerInput.h"
+#include "QuitHandler.h"
 #include "TextInput.h"
 
 #include <QOpenGLContext>
@@ -22,11 +23,13 @@
 #include <QLoggingCategory>
 #include <QColorSpace>
 #include <QOffscreenSurface>
+#include <QPointer>
 #include <QScopedValueRollback>
 #include <QTimer>
 
 #include <iostream>
 #include <filesystem>
+#include <utility>
 
 #ifdef QT_EMBEDDER_LINKS_TO_GL
 #include <EGL/egl.h>
@@ -75,10 +78,12 @@ Embedder::Embedder(Features features)
     QObject::connect(qGuiApp, &QGuiApplication::focusWindowChanged, &m_taskContext, [this] {
         updateLifecycleState();
     });
+    QuitHandler::instance().addEmbedder(*this);
 }
 
 Embedder::~Embedder()
 {
+    QuitHandler::instance().removeEmbedder(*this);
     if (m_flutterEngine)
         shutdown();
 
@@ -521,7 +526,8 @@ FlutterWindow *Embedder::addWindow()
 
 bool Embedder::closeWindow(FlutterWindow &window)
 {
-    if (!m_flutterEngine)
+    // Refusing any would cancel the quit
+    if (!m_flutterEngine || QuitHandler::instance().isQuitting())
         return true;
 
     if (window.m_closed)
@@ -555,21 +561,32 @@ bool Embedder::confirmClose(FlutterWindow &window)
     if (m_closeConfirmed)
         return false;
 
-    if (m_closeRequested)
-        return true;
-
-    m_closeRequested = m_platformChannel->requestExit([this, &window](const QString &response) {
-        m_closeRequested = false;
-        if (response == "cancel")
+    return confirmExit([this, window = QPointer(&window)](bool allowed) {
+        if (!allowed || !window)
             return;
 
-        // Queued, as the engine can't be shut down from one of its tasks
-        QMetaObject::invokeMethod(&window, [this, &window] {
-            const QScopedValueRollback confirmed(m_closeConfirmed, true);
-            window.close();
-        }, Qt::QueuedConnection);
+        const QScopedValueRollback confirmed(m_closeConfirmed, true);
+        window->close();
     });
-    return m_closeRequested;
+}
+
+bool Embedder::confirmExit(std::function<void(bool)> callback)
+{
+    if (m_exitCallbacks.isEmpty()) {
+        const bool asked = m_platformChannel->requestExit([this](const QString &response) {
+            // Queued, as the engine can't be shut down from one of its tasks
+            QMetaObject::invokeMethod(&m_taskContext, [this, allowed = response != "cancel"] {
+                const auto callbacks = std::exchange(m_exitCallbacks, {});
+                for (const auto &callback : callbacks)
+                    callback(allowed);
+            }, Qt::QueuedConnection);
+        });
+        if (!asked)
+            return false;
+    }
+
+    m_exitCallbacks << std::move(callback);
+    return true;
 }
 
 void Embedder::removeView(FlutterWindow &window)

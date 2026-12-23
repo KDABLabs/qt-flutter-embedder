@@ -15,6 +15,7 @@
 #include <QObject>
 #include <QVector>
 
+#include <functional>
 #include <memory>
 
 #include <embedder.h>
@@ -43,6 +44,7 @@ namespace KDAB {
 class FlutterWindow;
 class PlatformChannel;
 class PointerInput;
+class QuitHandler;
 class TextInput;
 class Embedder
 {
@@ -101,6 +103,7 @@ public:
 private:
     friend class FlutterWindow;
     friend class PointerInput;
+    friend class QuitHandler;
 
     /// The current time for Flutter's events, in microseconds
     static size_t timestamp();
@@ -109,6 +112,9 @@ private:
     bool closeWindow(FlutterWindow &);
     /// Returns whether the app was asked, in which case the window closes later, if the app agrees
     bool confirmClose(FlutterWindow &);
+    /// Asks the app if it's fine to exit, or waits for the reply if it's already being asked.
+    /// Returns false if the app isn't ready to be asked, in which case the callback isn't called.
+    bool confirmExit(std::function<void(bool allowed)>);
     void removeView(FlutterWindow &);
     void releaseWindow(FlutterWindow &);
     void destroyWindow(FlutterWindow *);
@@ -130,7 +136,7 @@ private:
     std::unique_ptr<PointerInput> m_pointerInput;
     std::unique_ptr<PlatformChannel> m_platformChannel;
     QByteArray m_lifecycleState;
-    bool m_closeRequested = false;
+    QList<std::function<void(bool)>> m_exitCallbacks;
     bool m_closeConfirmed = false;
     QObject m_taskContext; // Drops the pending engine tasks when destroyed
 

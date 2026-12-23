@@ -180,7 +180,6 @@ private Q_SLOTS:
 
         QTimer::singleShot(0, qApp, &QCoreApplication::quit);
         QCOMPARE(execApp(), s_stillRunning);
-        QEXPECT_FAIL("", "The app is not asked", Abort);
         QCOMPARE(m_app.exitRequests(), oldRequests + 1);
         verifyWorks(host);
 
