@@ -140,6 +140,12 @@ public:
                 return;
             }
 
+            if (call.method_name() == "lifecycle") {
+                m_lifecycle << QString::fromStdString(std::get<std::string>(*call.arguments()));
+                result->Success();
+                return;
+            }
+
             if (call.method_name() == "viewFocus") {
                 m_viewFocus << QString::fromStdString(std::get<std::string>(*call.arguments()));
                 result->Success();
@@ -212,6 +218,17 @@ public:
     void resetViewFocus()
     {
         m_viewFocus.clear();
+    }
+
+    /// The lifecycle states the app went through, starting with the one it had when it was built
+    QStringList lifecycle() const
+    {
+        return m_lifecycle;
+    }
+
+    void resetLifecycle()
+    {
+        m_lifecycle.clear();
     }
 
     /// How many times the app was asked if it can exit
@@ -364,6 +381,7 @@ private:
     QList<Pointer> m_pointers;
     double m_scrollOffset = 0;
     QStringList m_viewFocus;
+    QStringList m_lifecycle;
     int m_exitRequests = 0;
     bool m_allowExit = true;
 };

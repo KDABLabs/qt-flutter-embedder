@@ -92,6 +92,9 @@ FlutterWindow::FlutterWindow(Embedder &embedder)
 {
     setFormat(embedder.surfaceFormat());
     setSurfaceType(QWindow::OpenGLSurface);
+    connect(this, &QWindow::visibilityChanged, this, [this] {
+        m_embedder.updateLifecycleState();
+    });
 }
 
 bool FlutterWindow::event(QEvent *ev)

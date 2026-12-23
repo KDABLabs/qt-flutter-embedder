@@ -70,6 +70,10 @@ Embedder::Embedder(Features features)
     m_textInput = std::make_unique<TextInput>(*this);
     m_pointerInput = std::make_unique<PointerInput>(*this);
     m_platformChannel = std::make_unique<PlatformChannel>(*this);
+
+    QObject::connect(qGuiApp, &QGuiApplication::focusWindowChanged, &m_taskContext, [this] {
+        updateLifecycleState();
+    });
 }
 
 Embedder::~Embedder()
@@ -378,6 +382,7 @@ bool Embedder::runFlutter(int argc, char **argv, const std::string &project_path
         return false;
     }
 
+    updateLifecycleState();
     mainWindow().sendSizeMetrics(mainWindow().size());
     return true;
 }
@@ -598,6 +603,29 @@ void Embedder::shutdown()
     FlutterEngineShutdown(m_flutterEngine);
     m_flutterEngine = nullptr;
     m_state.flutter_engine = nullptr;
+}
+
+/// It's one state for all windows
+void Embedder::updateLifecycleState()
+{
+    if (!m_flutterEngine)
+        return;
+
+    const bool visible = std::any_of(m_windows.cbegin(), m_windows.cend(), [](auto w) {
+        return w->visibility() != QWindow::Hidden && w->visibility() != QWindow::Minimized;
+    });
+    const bool focused = std::any_of(m_windows.cbegin(), m_windows.cend(), [](auto w) {
+        return w == QGuiApplication::focusWindow();
+    });
+
+    const QByteArray state = !visible ? "AppLifecycleState.hidden"
+        : focused                     ? "AppLifecycleState.resumed"
+                                      : "AppLifecycleState.inactive";
+    if (state == m_lifecycleState)
+        return;
+
+    m_lifecycleState = state;
+    binaryMessenger()->Send("flutter/lifecycle", reinterpret_cast<const uint8_t *>(state.constData()), size_t(state.size()));
 }
 
 FlutterWindow *Embedder::windowForId(FlutterViewId id) const

@@ -23,7 +23,15 @@ class _ButtonAppState extends State<ButtonApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_reportKey);
     _channel.setMethodCallHandler(_forward);
+    _reportLifecycle(WidgetsBinding.instance.lifecycleState);
   }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) =>
+      _reportLifecycle(state);
+
+  void _reportLifecycle(AppLifecycleState? state) =>
+      _channel.invokeMethod<void>('lifecycle', '${state?.name}');
 
   // Calls the platform channels on behalf of the test
   Future<Object?> _forward(MethodCall call) async {

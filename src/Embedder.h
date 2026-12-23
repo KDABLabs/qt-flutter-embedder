@@ -111,6 +111,7 @@ private:
     void removeView(FlutterWindow &);
     void destroyWindow(FlutterWindow *);
     void shutdown();
+    void updateLifecycleState();
     void createGLContexts();
 
     QOpenGLContext *m_glContext = nullptr;
@@ -125,6 +126,7 @@ private:
     std::unique_ptr<TextInput> m_textInput;
     std::unique_ptr<PointerInput> m_pointerInput;
     std::unique_ptr<PlatformChannel> m_platformChannel;
+    QByteArray m_lifecycleState;
     bool m_closeRequested = false;
     bool m_closeConfirmed = false;
     QObject m_taskContext; // Drops the pending engine tasks when destroyed
