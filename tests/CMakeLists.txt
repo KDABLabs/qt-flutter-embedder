@@ -55,3 +55,4 @@ endfunction()
 
 add_button_app_test(tst_buttonclick)
 add_button_app_test(tst_closewindow)
+add_button_app_test(tst_shutdown)
