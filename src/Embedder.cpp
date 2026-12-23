@@ -68,6 +68,10 @@ Embedder::Embedder(Features features)
 
 Embedder::~Embedder()
 {
+    if (m_flutterEngine)
+        shutdown();
+
+    qDeleteAll(m_windows);
     delete m_offscreenSurface;
 }
 
@@ -304,7 +308,7 @@ bool Embedder::runFlutter(int argc, char **argv, const std::string &project_path
         auto embedder = reinterpret_cast<Embedder *>(user_data);
 
         // Schedule for the main thread:
-        QTimer::singleShot(duration, qApp, [embedder, task] {
+        QTimer::singleShot(duration, &embedder->m_taskContext, [embedder, task] {
             if (!embedder->engine())
                 return;
 

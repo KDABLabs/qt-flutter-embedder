@@ -30,12 +30,10 @@ private Q_SLOTS:
 
         app.reset();
 
-        QEXPECT_FAIL("", "The Embedder destructor doesn't shut down the engine", Continue);
         QVERIFY(!hasUiThread());
 
-        // The leaked engine crashes at exit
-        if (hasUiThread())
-            std::_Exit(0);
+        // Tasks the engine had posted must not run anymore
+        QTest::qWait(100);
     }
 
 private:

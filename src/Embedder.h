@@ -12,6 +12,7 @@
 #pragma once
 
 #include <QMutex>
+#include <QObject>
 #include <QVector>
 
 #include <embedder.h>
@@ -114,6 +115,8 @@ private:
     FlutterCompositor m_flutterCompositor;
     QVector<FlutterWindow *> m_windows;
     mutable QMutex m_windowsMutex; // windowForId() is called from the raster thread
+
+    QObject m_taskContext; // Drops the pending engine tasks when destroyed
 
     Features m_features = {};
 
