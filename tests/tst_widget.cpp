@@ -289,6 +289,74 @@ private Q_SLOTS:
         QCOMPARE(selectAllSpy.count(), 1);
     }
 
+    // API-005
+    // WIN-008
+    void startingDoesNotTakeFocus()
+    {
+        ButtonApp app;
+        QVERIFY(app.run(Feature::Embedded));
+        Host host(app.embedder().mainWindow());
+        QVERIFY(host.showAndActivate());
+        QTRY_VERIFY_WITH_TIMEOUT(app.isReady(0), 30000);
+        QTest::qWait(300);
+        QEXPECT_FAIL("", "Flutter takes the focus from other widgets", Abort);
+        QCOMPARE(QGuiApplication::focusWindow(), host.windowHandle());
+        QVERIFY(host.before->hasFocus());
+
+        // A click still gives it
+        QVERIFY(ButtonApp::focusField(*host.flutter->flutterWindow(), Field::Single));
+        QTRY_COMPARE(QGuiApplication::focusWindow(), host.flutter->flutterWindow());
+    }
+
+    // API-005
+    // WIN-008
+    void focusRequestedByFlutter()
+    {
+        Host host(window());
+        QVERIFY(host.showAndActivate());
+        verifyWorks(host);
+
+        // Another widget has it
+        host.before->setFocus();
+        QTRY_COMPARE(QGuiApplication::focusWindow(), host.windowHandle());
+        QTRY_COMPARE(m_app.lifecycle().last(), "inactive");
+        m_app.requestTextFocus();
+        QTest::qWait(300);
+        QEXPECT_FAIL("", "Flutter takes the focus from other widgets", Abort);
+        QCOMPARE(QGuiApplication::focusWindow(), host.windowHandle());
+        QVERIFY(host.before->hasFocus());
+        QTRY_VERIFY(!ButtonApp::hasTextFocus(window()));
+
+        // Nothing has it
+        host.before->clearFocus();
+        m_app.requestTextFocus();
+        QTRY_COMPARE(QGuiApplication::focusWindow(), &window());
+        QTRY_VERIFY(ButtonApp::hasTextFocus(window()));
+    }
+
+    // API-005
+    // WIN-008
+    void focusRequestedForAnotherView()
+    {
+        Host host(window());
+        FlutterWindow *secondary = m_app.embedder().addWindow();
+        QVERIFY(secondary);
+        const FlutterViewId id = secondary->id();
+        host.layout()->addWidget(new FlutterWidget(*secondary));
+        QVERIFY(host.showAndActivate());
+        QTRY_VERIFY_WITH_TIMEOUT(m_app.isReady(id), 10000);
+        verifyWorks(host);
+
+        ButtonApp::click(*secondary, ButtonApp::center(*secondary));
+        QTRY_COMPARE(QGuiApplication::focusWindow(), secondary);
+        QTRY_COMPARE(m_app.clicks(id), 1);
+
+        // It's in the first view
+        m_app.requestTextFocus();
+        QTRY_COMPARE(QGuiApplication::focusWindow(), &window());
+        QTRY_VERIFY(ButtonApp::hasTextFocus(window()));
+    }
+
     // INPUT-011
     void unhandledKeysGoToTheParent()
     {

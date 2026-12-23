@@ -210,6 +210,12 @@ public:
         return *result;
     }
 
+    /// Makes the app focus a text field on its own, without a click
+    void requestTextFocus()
+    {
+        invokeAndWait("focusTextField", {});
+    }
+
     /// The focus events the framework dispatched, as "<view> <state> <direction>"
     QStringList viewFocus() const
     {

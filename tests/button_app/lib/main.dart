@@ -35,6 +35,15 @@ class _ButtonAppState extends State<ButtonApp> with WidgetsBindingObserver {
 
   // Calls the platform channels on behalf of the test
   Future<Object?> _forward(MethodCall call) async {
+    if (call.method == 'focusTextField') {
+      FocusManager.instance.rootScope.descendants
+          .firstWhere((node) =>
+              node.context?.findAncestorWidgetOfExactType<EditableText>() !=
+              null)
+          .requestFocus();
+      return 'null';
+    }
+
     final channel = switch (call.method) {
       'flutter/platform' => SystemChannels.platform,
       _ => SystemChannels.mouseCursor,
