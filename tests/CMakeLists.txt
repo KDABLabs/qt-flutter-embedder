@@ -5,7 +5,7 @@
 # SPDX-License-Identifier: GPL-3.0-only Contact KDAB at <info@kdab.com> for
 # commercial licensing options.
 
-find_package(Qt6 6.6 NO_MODULE REQUIRED COMPONENTS Test)
+find_package(Qt6 6.12 NO_MODULE REQUIRED COMPONENTS Test)
 
 add_executable(tst_surfaceformat tst_surfaceformat.cpp)
 target_link_libraries(tst_surfaceformat qtembedder_core Qt6::Test)

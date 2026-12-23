@@ -16,7 +16,6 @@ Features are tracked in [TRACEABILITY.md](TRACEABILITY.md).
 - [ ] `QApplication::quit()` doesn't work with several windows open: closing one that isn't the last is refused, which cancels the quit
 - [ ] `quit()` in a `QGuiApplication` with `quitOnLastWindowClosed` off closes the window but leaves the process running, as the close waits for the app's reply
 - [ ] `QApplication::quit()` doesn't ask the app, so it can't veto it
-- [ ] Tab doesn't leave a `FlutterWidget` with Qt 6.6, `tst_widget` fails there. Works with 6.10
 - [ ] An embedded view takes the focus from the widgets around it when it starts, or whenever Flutter requests focus
 - [ ] `mainWindow()` reads `m_windows` in the raster thread without the mutex
 - [ ] The debug engine aborts if the mouse enters and leaves the window before `runFlutter()`
