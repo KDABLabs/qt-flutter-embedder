@@ -79,16 +79,172 @@ class _ButtonPageState extends State<ButtonPage> {
       onPointerMove: _reportButtons,
       onPointerUp: _reportButtons,
       child: Scaffold(
-        body: Center(
-          child: SizedBox(
-            width: 200,
-            height: 100,
-            child: ElevatedButton(
-              onPressed: () => _report('clicked'),
-              child: const Text('Click me'),
+        body: Stack(
+          children: [
+            const Align(
+              alignment: Alignment.topCenter,
+              child: SizedBox(
+                width: 300,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextInputField('single'),
+                    TextInputField('multiline', multiline: true),
+                    TextInputField('password', obscureText: true),
+                    DeltaField(),
+                  ],
+                ),
+              ),
             ),
-          ),
+            Center(
+              child: SizedBox(
+                width: 200,
+                height: 100,
+                child: ElevatedButton(
+                  onPressed: () => _report('clicked'),
+                  child: const Text('Click me'),
+                ),
+              ),
+            ),
+          ],
         ),
+      ),
+    );
+  }
+}
+
+// ButtonApp::fieldCenter() depends on it
+const double _fieldHeight = 36;
+
+void _reportText(BuildContext context, String name, TextEditingValue value) =>
+    _channel.invokeMethod<void>('text', [
+      '$name${View.of(context).viewId}',
+      value.text,
+      value.selection.baseOffset,
+      value.selection.extentOffset,
+      value.composing.start,
+      value.composing.end,
+    ]);
+
+class TextInputField extends StatefulWidget {
+  const TextInputField(this.name,
+      {super.key, this.multiline = false, this.obscureText = false});
+
+  final String name;
+  final bool multiline;
+  final bool obscureText;
+
+  @override
+  State<TextInputField> createState() => _TextInputFieldState();
+}
+
+class _TextInputFieldState extends State<TextInputField> {
+  final _controller = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(
+        () => _reportText(context, widget.name, _controller.value));
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: _fieldHeight,
+      child: TextField(
+        controller: _controller,
+        obscureText: widget.obscureText,
+        maxLines: widget.multiline ? null : 1,
+        expands: widget.multiline,
+        decoration: const InputDecoration.collapsed(hintText: ''),
+        onSubmitted: (text) => _channel
+            .invokeMethod<void>('submitted', [widget.name, text]),
+      ),
+    );
+  }
+}
+
+class DeltaField extends StatefulWidget {
+  const DeltaField({super.key});
+
+  @override
+  State<DeltaField> createState() => _DeltaFieldState();
+}
+
+class _DeltaFieldState extends State<DeltaField>
+    with TextInputClient, DeltaTextInputClient {
+  TextEditingValue _value = TextEditingValue.empty;
+  TextInputConnection? _connection;
+
+  void _attach() {
+    _value = TextEditingValue.empty;
+    _connection = TextInput.attach(
+      this,
+      TextInputConfiguration(
+        viewId: View.of(context).viewId,
+        enableDeltaModel: true,
+      ),
+    )
+      ..setEditingState(_value)
+      ..show();
+  }
+
+  @override
+  void dispose() {
+    _connection?.close();
+    super.dispose();
+  }
+
+  @override
+  void updateEditingValueWithDeltas(List<TextEditingDelta> deltas) {
+    for (final delta in deltas) {
+      _value = delta.apply(_value);
+      _channel.invokeMethod<void>('delta', '${delta.runtimeType}');
+    }
+    _reportText(context, 'delta', _value);
+  }
+
+  @override
+  TextEditingValue get currentTextEditingValue => _value;
+
+  @override
+  AutofillScope? get currentAutofillScope => null;
+
+  @override
+  void updateEditingValue(TextEditingValue value) {}
+
+  @override
+  void performAction(TextInputAction action) {}
+
+  @override
+  void performPrivateCommand(String action, Map<String, dynamic> data) {}
+
+  @override
+  void updateFloatingCursor(RawFloatingCursorPoint point) {}
+
+  @override
+  void showAutocorrectionPromptRect(int start, int end) {}
+
+  @override
+  void connectionClosed() => _connection = null;
+
+  @override
+  Widget build(BuildContext context) {
+    return TapRegion(
+      onTapOutside: (_) {
+        _connection?.close();
+        _connection = null;
+      },
+      child: GestureDetector(
+        onTap: _attach,
+        child: Container(height: _fieldHeight, color: Colors.grey),
       ),
     );
   }

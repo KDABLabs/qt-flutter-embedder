@@ -11,18 +11,10 @@
 
 #include "ButtonApp.h"
 
-#include <qpa/qwindowsysteminterface.h>
-
 using namespace KDAB;
 
 namespace {
-struct NativeKey
-{
-    int qtKey;
-    quint32 scanCode;
-    quint32 keysym;
-    QString text;
-};
+using NativeKey = ButtonApp::NativeKey;
 
 const NativeKey s_a = { Qt::Key_A, 0x26, 0x61, "a" };
 const NativeKey s_enter = { Qt::Key_Return, 0x24, 0xff0d, "\r" };
@@ -30,8 +22,6 @@ const NativeKey s_shift = { Qt::Key_Shift, 0x32, 0xffe1, {} };
 const NativeKey s_exclam = { Qt::Key_Exclam, 0x0a, 0x21, "!" };
 const NativeKey s_1 = { Qt::Key_1, 0x0a, 0x31, "1" };
 }
-
-Q_DECLARE_METATYPE(NativeKey)
 
 class TestKeyboard : public QObject
 {
@@ -135,11 +125,9 @@ private:
         return m_app.embedder().mainWindow();
     }
 
-    // QTest::keyClick() doesn't set the native codes
     void send(QEvent::Type type, const NativeKey &key, bool autoRepeat = false)
     {
-        QWindowSystemInterface::handleExtendedKeyEvent(&window(), type, key.qtKey, Qt::NoModifier, key.scanCode,
-                                                       key.keysym, 0, key.text, autoRepeat);
+        ButtonApp::sendKey(window(), type, key, {}, autoRepeat);
     }
 
     QStringList types() const

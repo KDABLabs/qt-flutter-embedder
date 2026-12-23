@@ -11,13 +11,17 @@
 
 #include "FlutterWindow.h"
 #include "Embedder.h"
+#include "TextInput.h"
 #include "3rdparty/flutter/key_mapping.h"
+#include "binary_messenger_impl.h"
 
 #include <QDebug>
+#include <QInputMethodEvent>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMouseEvent>
 #include <QOpenGLContext>
+#include <QPointer>
 
 #include <utility>
 
@@ -61,12 +65,64 @@ static quint64 logicalKey(QKeyEvent *ev)
     return (keysym ? s_gtkPlane : s_qtPlane) | key;
 }
 
+/// The message for the legacy flutter/keyevent channel
+static QByteArray rawKeyMessage(QKeyEvent *ev, quint64 logical)
+{
+    int modifiers = 0; // GDK's bits, as the toolkit is gtk
+    if (ev->modifiers() & Qt::ShiftModifier)
+        modifiers |= 1 << 0;
+    if (ev->modifiers() & Qt::ControlModifier)
+        modifiers |= 1 << 2;
+    if (ev->modifiers() & Qt::AltModifier)
+        modifiers |= 1 << 3;
+    if (ev->modifiers() & Qt::MetaModifier)
+        modifiers |= 1 << 26;
+
+    const auto ucs4 = ev->text().toUcs4();
+    return QJsonDocument(QJsonObject {
+                             { "type", ev->type() == QEvent::KeyPress ? "keydown" : "keyup" },
+                             { "keymap", "linux" },
+                             { "toolkit", "gtk" },
+                             { "scanCode", qint64(ev->nativeScanCode()) },
+                             { "keyCode", qint64(ev->nativeVirtualKey()) },
+                             { "modifiers", modifiers },
+                             { "unicodeScalarValues", ucs4.isEmpty() ? 0 : qint64(ucs4.first()) },
+                             { "specifiedLogicalKey", qint64(logical) },
+                         })
+        .toJson(QJsonDocument::Compact);
+}
+
 FlutterWindow::FlutterWindow(Embedder &embedder)
     : m_embedder(embedder)
     , m_id(s_nextId++)
 {
     setFormat(embedder.surfaceFormat());
     setSurfaceType(QWindow::OpenGLSurface);
+}
+
+bool FlutterWindow::event(QEvent *ev)
+{
+    if (ev->type() == QEvent::InputMethodQuery) {
+        auto queryEvent = static_cast<QInputMethodQueryEvent *>(ev);
+        const auto queries = queryEvent->queries();
+        for (uint bit = 1; bit; bit <<= 1) {
+            const auto query = Qt::InputMethodQuery(bit);
+            if (queries & query)
+                queryEvent->setValue(query, m_embedder.m_textInput->query(m_id, query));
+        }
+        queryEvent->accept();
+        return true;
+    }
+
+    if (ev->type() == QEvent::InputMethod) {
+        // Queued, so it doesn't overtake the text of the previous keys
+        if (!m_embedder.m_textInput->isResetting())
+            enqueueInput({ .inputMethodEvent = std::shared_ptr<QInputMethodEvent>(static_cast<QInputMethodEvent *>(ev)->clone()) });
+        ev->accept();
+        return true;
+    }
+
+    return QWindow::event(ev);
 }
 
 void FlutterWindow::resizeEvent(QResizeEvent *ev)
@@ -196,73 +252,88 @@ void FlutterWindow::sendKeyEventToFlutter(QKeyEvent *ev)
         m_pressedKeys.remove(physical);
     }
 
-    const QByteArray text = ev->text().toUtf8();
+    PendingInput message = {
+        .type = !isDown ? kFlutterKeyEventTypeUp
+            : wasDown   ? kFlutterKeyEventTypeRepeat
+                        : kFlutterKeyEventTypeDown,
+        .physical = physical,
+        .logical = logical,
+        .timestamp = engineTimestamp(),
+        .qtKey = ev->key(),
+        .modifiers = ev->modifiers(),
+        .rawMessage = rawKeyMessage(ev, logical),
+    };
+    if (isDown)
+        message.text = ev->text();
 
-    FlutterKeyEvent event = {};
-    event.struct_size = sizeof(event);
-    event.timestamp = double(engineTimestamp());
-    event.type = !isDown ? kFlutterKeyEventTypeUp
-        : wasDown        ? kFlutterKeyEventTypeRepeat
-                         : kFlutterKeyEventTypeDown;
-    event.physical = physical;
-    event.logical = logical;
-    event.character = isDown && !text.isEmpty() ? text.constData() : nullptr;
-    event.device_type = kFlutterKeyEventDeviceTypeKeyboard;
-    FlutterEngineSendKeyEvent(m_embedder.engine(), &event, nullptr, nullptr);
-
-    sendRawKeyEventToFlutter(ev, logical);
+    enqueueInput(message);
 }
 
-/// The framework holds the FlutterKeyEvents until it gets the legacy message, see https://github.com/flutter/flutter/issues/132433
-void FlutterWindow::sendRawKeyEventToFlutter(QKeyEvent *ev, quint64 logical)
+void FlutterWindow::enqueueInput(const PendingInput &message)
 {
-    int modifiers = 0; // GDK's bits, as the toolkit is gtk
-    if (ev->modifiers() & Qt::ShiftModifier)
-        modifiers |= 1 << 0;
-    if (ev->modifiers() & Qt::ControlModifier)
-        modifiers |= 1 << 2;
-    if (ev->modifiers() & Qt::AltModifier)
-        modifiers |= 1 << 3;
-    if (ev->modifiers() & Qt::MetaModifier)
-        modifiers |= 1 << 26;
+    m_pendingInput.enqueue(message);
+    sendPendingInput();
+}
 
-    const auto ucs4 = ev->text().toUcs4();
-    const QByteArray json = QJsonDocument(QJsonObject {
-                                              { "type", ev->type() == QEvent::KeyPress ? "keydown" : "keyup" },
-                                              { "keymap", "linux" },
-                                              { "toolkit", "gtk" },
-                                              { "scanCode", qint64(ev->nativeScanCode()) },
-                                              { "keyCode", qint64(ev->nativeVirtualKey()) },
-                                              { "modifiers", modifiers },
-                                              { "unicodeScalarValues", ucs4.isEmpty() ? 0 : qint64(ucs4.first()) },
-                                              { "specifiedLogicalKey", qint64(logical) },
-                                          })
-                                .toJson(QJsonDocument::Compact);
+/// Text is only inserted after the framework replies that it didn't use the key as a shortcut.
+/// Sends one key at a time, otherwise a backspace could reach the framework before the text it should delete.
+void FlutterWindow::sendPendingInput()
+{
+    while (m_embedder.engine() && !m_waitingForKeyReply && !m_pendingInput.isEmpty()) {
+        const PendingInput message = m_pendingInput.dequeue();
+        if (message.inputMethodEvent) {
+            m_embedder.m_textInput->handleInputMethodEvent(m_id, *message.inputMethodEvent);
+            continue;
+        }
 
-    FlutterPlatformMessage message = {};
-    message.struct_size = sizeof(message);
-    message.channel = "flutter/keyevent";
-    message.message = reinterpret_cast<const uint8_t *>(json.constData());
-    message.message_size = size_t(json.size());
-    FlutterEngineSendPlatformMessage(m_embedder.engine(), &message);
+        const QByteArray character = message.text.toUtf8();
+
+        FlutterKeyEvent event = {};
+        event.struct_size = sizeof(event);
+        event.timestamp = double(message.timestamp);
+        event.type = message.type;
+        event.physical = message.physical;
+        event.logical = message.logical;
+        event.character = character.isEmpty() ? nullptr : character.constData();
+        event.synthesized = message.synthesized;
+        event.device_type = kFlutterKeyEventDeviceTypeKeyboard;
+        FlutterEngineSendKeyEvent(m_embedder.engine(), &event, nullptr, nullptr);
+
+        // The framework dispatches the synthesized ones without waiting for the legacy message
+        if (message.synthesized)
+            continue;
+
+        // It holds the others until it gets it, see https://github.com/flutter/flutter/issues/132433
+        m_waitingForKeyReply = true;
+        m_embedder.binaryMessenger()->Send(
+            "flutter/keyevent", reinterpret_cast<const uint8_t *>(message.rawMessage.constData()),
+            size_t(message.rawMessage.size()), [window = QPointer(this), message](const uint8_t *data, size_t size) {
+                const auto json = QByteArray::fromRawData(reinterpret_cast<const char *>(data), qsizetype(size));
+                if (window)
+                    window->onKeyReply(message, QJsonDocument::fromJson(json)["handled"].toBool());
+            });
+    }
+}
+
+void FlutterWindow::onKeyReply(const PendingInput &message, bool handled)
+{
+    m_waitingForKeyReply = false;
+    if (!handled && message.type != kFlutterKeyEventTypeUp)
+        m_embedder.m_textInput->handleKeyPress(m_id, message.qtKey, message.modifiers, message.text);
+
+    sendPendingInput();
 }
 
 void FlutterWindow::focusOutEvent(QFocusEvent *ev)
 {
     // Their releases will go to another window
     const auto pressedKeys = std::exchange(m_pressedKeys, {});
-    if (m_embedder.engine()) {
-        for (auto it = pressedKeys.cbegin(); it != pressedKeys.cend(); ++it) {
-            FlutterKeyEvent event = {};
-            event.struct_size = sizeof(event);
-            event.timestamp = double(engineTimestamp());
-            event.type = kFlutterKeyEventTypeUp;
-            event.physical = it.key();
-            event.logical = it.value();
-            event.synthesized = true;
-            event.device_type = kFlutterKeyEventDeviceTypeKeyboard;
-            FlutterEngineSendKeyEvent(m_embedder.engine(), &event, nullptr, nullptr);
-        }
+    for (auto it = pressedKeys.cbegin(); it != pressedKeys.cend(); ++it) {
+        enqueueInput({ .type = kFlutterKeyEventTypeUp,
+                       .physical = it.key(),
+                       .logical = it.value(),
+                       .timestamp = engineTimestamp(),
+                       .synthesized = true });
     }
 
     QWindow::focusOutEvent(ev);

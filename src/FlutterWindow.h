@@ -12,16 +12,21 @@
 #pragma once
 
 #include <QHash>
+#include <QQueue>
 #include <QWindow>
+
+#include <memory>
 
 #include <embedder.h>
 
+class QInputMethodEvent;
 class QOpenGLContext;
 
 namespace KDAB {
 class Embedder;
 class FlutterWindow : public QWindow
 {
+    Q_OBJECT
 public:
     explicit FlutterWindow(Embedder &);
 
@@ -36,6 +41,8 @@ public:
     bool makeCurrent();
 
 protected:
+    bool event(QEvent *ev) override;
+
     void resizeEvent(QResizeEvent *ev) override;
 
     void keyPressEvent(QKeyEvent *ev) override;
@@ -60,11 +67,30 @@ protected:
 private:
     friend class Embedder;
     void sendSizeMetrics(QSize);
-    void sendRawKeyEventToFlutter(QKeyEvent *ev, quint64 logical);
+    struct PendingInput
+    {
+        FlutterKeyEventType type = kFlutterKeyEventTypeDown;
+        quint64 physical = 0;
+        quint64 logical = 0;
+        size_t timestamp = 0;
+        bool synthesized = false;
+        int qtKey = 0;
+        Qt::KeyboardModifiers modifiers;
+        QString text;
+        QByteArray rawMessage; // For the legacy flutter/keyevent channel
+
+        std::shared_ptr<QInputMethodEvent> inputMethodEvent; // If set, it's not a key
+    };
+
+    void enqueueInput(const PendingInput &);
+    void sendPendingInput();
+    void onKeyReply(const PendingInput &, bool handled);
     Embedder &m_embedder;
     const FlutterViewId m_id;
     bool m_closed = false;
     bool m_pointerDown = false;
     QHash<quint64, quint64> m_pressedKeys; // physical to logical
+    QQueue<PendingInput> m_pendingInput;
+    bool m_waitingForKeyReply = false;
 };
 }

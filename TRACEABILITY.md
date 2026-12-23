@@ -27,8 +27,8 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | INPUT-004 | Scroll wheel and trackpad | todo | - | - |
 | INPUT-005 | Pointer enter and leave | todo | - | - |
 | INPUT-006 | Touch and stylus | todo | - | - |
-| INPUT-007 | Keyboard | done | Only has key tables for Linux. Text fields need INPUT-008 | `tests/tst_keyboard.cpp` |
-| INPUT-008 | Text input and IME (`flutter/textinput`) | todo | - | - |
+| INPUT-007 | Keyboard | done | Only has key tables for Linux | `tests/tst_keyboard.cpp` |
+| INPUT-008 | Text input and IME (`flutter/textinput`) | done | No autofill | `tests/tst_textinput.cpp` |
 | INPUT-009 | Double click | done | - | `tests/tst_buttonclick.cpp` |
 | INPUT-010 | Pointer timestamps use the engine clock | done | `FlutterEngineGetCurrentTime` | `tests/tst_buttonclick.cpp` |
 | INPUT-011 | Keys the app did not handle go back to Qt | todo | Needs the reply to `flutter/keyevent`. Matters for API-005 and API-006 | - |

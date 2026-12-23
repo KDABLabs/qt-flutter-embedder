@@ -15,6 +15,8 @@
 #include <QObject>
 #include <QVector>
 
+#include <memory>
+
 #include <embedder.h>
 #include "3rdparty/flutter/glfw_shell.h"
 
@@ -39,6 +41,7 @@ class BinaryMessenger;
 
 namespace KDAB {
 class FlutterWindow;
+class TextInput;
 class Embedder
 {
 public:
@@ -116,6 +119,7 @@ private:
     QVector<FlutterWindow *> m_windows;
     mutable QMutex m_windowsMutex; // windowForId() is called from the raster thread
 
+    std::unique_ptr<TextInput> m_textInput;
     QObject m_taskContext; // Drops the pending engine tasks when destroyed
 
     Features m_features = {};

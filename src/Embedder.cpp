@@ -11,6 +11,7 @@
 
 #include "Embedder.h"
 #include "FlutterWindow.h"
+#include "TextInput.h"
 
 #include <QOpenGLContext>
 #include <QGuiApplication>
@@ -64,6 +65,7 @@ Embedder::Embedder(Features features)
         m_state.messenger.get());
 
     m_state.binaryMessenger = new flutter::BinaryMessengerImpl(m_state.messenger.get());
+    m_textInput = std::make_unique<TextInput>(*this);
 }
 
 Embedder::~Embedder()

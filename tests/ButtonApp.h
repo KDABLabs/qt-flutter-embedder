@@ -22,6 +22,7 @@
 #include <QHash>
 #include <QSet>
 #include <QTest>
+#include <qpa/qwindowsysteminterface.h>
 
 #include <chrono>
 #include <memory>
@@ -41,6 +42,32 @@ public:
         QString character;
     };
 
+    struct NativeKey
+    {
+        int qtKey;
+        quint32 scanCode;
+        quint32 keysym;
+        QString text;
+    };
+
+    struct Text
+    {
+        QString text;
+        int selectionBase = -1;
+        int selectionExtent = -1;
+        int composingStart = -1;
+        int composingEnd = -1;
+        bool operator==(const Text &) const = default;
+    };
+
+    /// In the order they appear, from the top
+    enum class Field {
+        Single,
+        Multiline,
+        Password,
+        Delta
+    };
+
     bool run(KDAB::Embedder::Features features)
     {
         m_embedder = std::make_unique<KDAB::Embedder>(features);
@@ -55,6 +82,29 @@ public:
                 m_keys << Key { QString::fromStdString(std::get<std::string>(args[0])), args[1].LongValue(), args[2].LongValue(),
                                 std::chrono::microseconds(args[3].LongValue()),
                                 QString::fromStdString(std::get<std::string>(args[4])) };
+                result->Success();
+                return;
+            }
+
+            if (call.method_name() == "text") {
+                const auto &args = std::get<flutter::EncodableList>(*call.arguments());
+                const auto number = [&args](size_t i) { return int(args[i].LongValue()); };
+                m_texts[QString::fromStdString(std::get<std::string>(args[0]))] = {
+                    QString::fromStdString(std::get<std::string>(args[1])), number(2), number(3), number(4), number(5)
+                };
+                result->Success();
+                return;
+            }
+
+            if (call.method_name() == "submitted") {
+                const auto &args = std::get<flutter::EncodableList>(*call.arguments());
+                m_submitted << QString::fromStdString(std::get<std::string>(args[1]));
+                result->Success();
+                return;
+            }
+
+            if (call.method_name() == "delta") {
+                m_deltas << QString::fromStdString(std::get<std::string>(*call.arguments()));
                 result->Success();
                 return;
             }
@@ -121,6 +171,35 @@ public:
         m_lastPointerDown.reset();
     }
 
+    Text text(Field field, FlutterViewId id = 0) const
+    {
+        static const char *const names[] = { "single", "multiline", "password", "delta" };
+        return m_texts.value(names[int(field)] + QString::number(id));
+    }
+
+    QStringList submitted() const
+    {
+        return m_submitted;
+    }
+
+    QStringList deltas() const
+    {
+        return m_deltas;
+    }
+
+    static QPoint fieldCenter(const QWindow &window, Field field)
+    {
+        return { window.width() / 2, 36 * int(field) + 18 };
+    }
+
+    /// QTest::keyClick() doesn't set the native codes
+    static void sendKey(QWindow &window, QEvent::Type type, const NativeKey &key, Qt::KeyboardModifiers modifiers = {},
+                        bool autoRepeat = false)
+    {
+        QWindowSystemInterface::handleExtendedKeyEvent(&window, type, key.qtKey, modifiers, key.scanCode, key.keysym, 0,
+                                                       key.text, autoRepeat);
+    }
+
     static QPoint center(const QWindow &window)
     {
         return QRect({}, window.size()).center();
@@ -138,7 +217,21 @@ private:
     std::optional<std::chrono::microseconds> m_lastPointerDown;
     QList<int> m_buttons;
     QList<Key> m_keys;
+    QHash<QString, Text> m_texts;
+    QStringList m_submitted;
+    QStringList m_deltas;
 };
+
+/// For QCOMPARE
+inline char *toString(const ButtonApp::Text &text)
+{
+    return QTest::toString(QString("\"%1\" selection=%2,%3 composing=%4,%5")
+                               .arg(text.text)
+                               .arg(text.selectionBase)
+                               .arg(text.selectionExtent)
+                               .arg(text.composingStart)
+                               .arg(text.composingEnd));
+}
 
 template<typename Test>
 int runFlutterTest(int argc, char **argv)
