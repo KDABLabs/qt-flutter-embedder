@@ -16,15 +16,21 @@
 
 #include "flutter/encodable_value.h"
 #include <flutter/method_channel.h>
+#include <flutter/method_result_functions.h>
 #include <flutter/standard_method_codec.h>
 
 #include <QApplication>
 #include <QHash>
+#include <QInputMethodQueryEvent>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonValue>
 #include <QSet>
 #include <QTest>
 #include <qpa/qwindowsysteminterface.h>
 
 #include <chrono>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -134,6 +140,12 @@ public:
                 return;
             }
 
+            if (call.method_name() == "exitRequested") {
+                ++m_exitRequests;
+                result->Success(flutter::EncodableValue(m_allowExit));
+                return;
+            }
+
             const int64_t arg = call.arguments()->LongValue();
             if (call.method_name() == "ready")
                 m_ready.insert(arg);
@@ -151,6 +163,49 @@ public:
         const bool useImpeller = features & KDAB::Embedder::Feature::Impeller;
         char *argv[] = { arg0.data(), useImpeller ? impeller.data() : nullptr, nullptr };
         return m_embedder->runFlutter(useImpeller ? 2 : 1, argv, BUTTON_APP_DIR, FLUTTER_ICUDTL);
+    }
+
+    /// Makes the app call a method of one of Flutter's own channels
+    void invoke(const std::string &channelName, const QString &method, const QJsonValue &args,
+                std::function<void(const QJsonValue &)> onResult = {})
+    {
+        // QJsonDocument can't hold a plain value
+        QByteArray json = QJsonDocument(QJsonArray { args }).toJson(QJsonDocument::Compact);
+        json = json.mid(1, json.size() - 2);
+
+        flutter::MethodChannel<> channel(m_embedder->binaryMessenger(),
+                                         "qtembedder.kdab.com/buttonTest",
+                                         &flutter::StandardMethodCodec::GetInstance());
+        channel.InvokeMethod(
+            channelName,
+            std::make_unique<flutter::EncodableValue>(flutter::EncodableList { flutter::EncodableValue(method.toStdString()), flutter::EncodableValue(json.toStdString()) }),
+            std::make_unique<flutter::MethodResultFunctions<>>(
+                [onResult](const flutter::EncodableValue *result) {
+                    const auto json = QByteArray::fromStdString(std::get<std::string>(*result));
+                    if (onResult)
+                        onResult(QJsonDocument::fromJson('[' + json + ']')[0]);
+                },
+                nullptr, nullptr));
+    }
+
+    /// Like invoke(), but waits for the result. Returns QJsonValue::Undefined if there's none.
+    QJsonValue invokeAndWait(const std::string &channelName, const QString &method, const QJsonValue &args = {})
+    {
+        auto result = std::make_shared<QJsonValue>(QJsonValue::Undefined);
+        invoke(channelName, method, args, [result](const QJsonValue &value) { *result = value; });
+        (void)QTest::qWaitFor([&] { return !result->isUndefined(); });
+        return *result;
+    }
+
+    /// How many times the app was asked if it can exit
+    int exitRequests() const
+    {
+        return m_exitRequests;
+    }
+
+    void setAllowExit(bool allow)
+    {
+        m_allowExit = allow;
     }
 
     KDAB::Embedder &embedder() const
@@ -246,6 +301,17 @@ public:
         return { window.width() / 2, 36 * int(field) + 18 };
     }
 
+    /// Clicks the field and waits until it's ready for text. No other field can have focus already.
+    static bool focusField(QWindow &window, Field field)
+    {
+        click(window, fieldCenter(window, field));
+        return QTest::qWaitFor([&window] {
+            QInputMethodQueryEvent query(Qt::ImEnabled);
+            QCoreApplication::sendEvent(&window, &query);
+            return query.value(Qt::ImEnabled).toBool();
+        });
+    }
+
     /// QTest::keyClick() doesn't set the native codes
     static void sendKey(QWindow &window, QEvent::Type type, const NativeKey &key, Qt::KeyboardModifiers modifiers = {},
                         bool autoRepeat = false)
@@ -276,6 +342,8 @@ private:
     QStringList m_deltas;
     QList<Pointer> m_pointers;
     double m_scrollOffset = 0;
+    int m_exitRequests = 0;
+    bool m_allowExit = true;
 };
 
 /// For QCOMPARE

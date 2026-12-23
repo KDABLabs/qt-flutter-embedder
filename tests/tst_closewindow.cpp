@@ -62,7 +62,7 @@ private Q_SLOTS:
 
         last->close();
 
-        QVERIFY(!m_app.embedder().engine());
+        QTRY_VERIFY(!m_app.embedder().engine());
     }
 
 private:

@@ -41,6 +41,7 @@ class BinaryMessenger;
 
 namespace KDAB {
 class FlutterWindow;
+class PlatformChannel;
 class PointerInput;
 class TextInput;
 class Embedder
@@ -105,6 +106,8 @@ private:
 
     /// Returns whether the close event should be accepted
     bool closeWindow(FlutterWindow &);
+    /// Returns whether the app was asked, in which case the window closes later, if the app agrees
+    bool confirmClose(FlutterWindow &);
     void removeView(FlutterWindow &);
     void destroyWindow(FlutterWindow *);
     void shutdown();
@@ -121,6 +124,9 @@ private:
 
     std::unique_ptr<TextInput> m_textInput;
     std::unique_ptr<PointerInput> m_pointerInput;
+    std::unique_ptr<PlatformChannel> m_platformChannel;
+    bool m_closeRequested = false;
+    bool m_closeConfirmed = false;
     QObject m_taskContext; // Drops the pending engine tasks when destroyed
 
     Features m_features = {};

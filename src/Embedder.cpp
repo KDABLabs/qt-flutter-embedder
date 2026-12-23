@@ -11,6 +11,7 @@
 
 #include "Embedder.h"
 #include "FlutterWindow.h"
+#include "PlatformChannel.h"
 #include "PointerInput.h"
 #include "TextInput.h"
 
@@ -21,6 +22,7 @@
 #include <QLoggingCategory>
 #include <QColorSpace>
 #include <QOffscreenSurface>
+#include <QScopedValueRollback>
 #include <QTimer>
 
 #include <iostream>
@@ -67,6 +69,7 @@ Embedder::Embedder(Features features)
     m_state.binaryMessenger = new flutter::BinaryMessengerImpl(m_state.messenger.get());
     m_textInput = std::make_unique<TextInput>(*this);
     m_pointerInput = std::make_unique<PointerInput>(*this);
+    m_platformChannel = std::make_unique<PlatformChannel>(*this);
 }
 
 Embedder::~Embedder()
@@ -506,11 +509,14 @@ bool Embedder::closeWindow(FlutterWindow &window)
     if (window.m_closed)
         return false;
 
-    window.m_closed = true;
-    const bool isLast = std::all_of(m_windows.cbegin(), m_windows.cend(), [](auto w) {
-        return w->m_closed;
+    const bool isLast = std::all_of(m_windows.cbegin(), m_windows.cend(), [&window](auto w) {
+        return w == &window || w->m_closed;
     });
 
+    if (isLast && confirmClose(window))
+        return false;
+
+    window.m_closed = true;
     if (isLast) {
         shutdown();
         return true;
@@ -524,6 +530,28 @@ bool Embedder::closeWindow(FlutterWindow &window)
         removeView(window);
 
     return false;
+}
+
+bool Embedder::confirmClose(FlutterWindow &window)
+{
+    if (m_closeConfirmed)
+        return false;
+
+    if (m_closeRequested)
+        return true;
+
+    m_closeRequested = m_platformChannel->requestExit([this, &window](const QString &response) {
+        m_closeRequested = false;
+        if (response == "cancel")
+            return;
+
+        // Queued, as the engine can't be shut down from one of its tasks
+        QMetaObject::invokeMethod(&window, [this, &window] {
+            const QScopedValueRollback confirmed(m_closeConfirmed, true);
+            window.close();
+        }, Qt::QueuedConnection);
+    });
+    return m_closeRequested;
 }
 
 void Embedder::removeView(FlutterWindow &window)

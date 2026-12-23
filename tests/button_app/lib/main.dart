@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
@@ -21,6 +22,28 @@ class _ButtonAppState extends State<ButtonApp> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_reportKey);
+    _channel.setMethodCallHandler(_forward);
+  }
+
+  // Calls the platform channels on behalf of the test
+  Future<Object?> _forward(MethodCall call) async {
+    final channel = switch (call.method) {
+      'flutter/platform' => SystemChannels.platform,
+      _ => SystemChannels.mouseCursor,
+    };
+    final [method as String, args as String] = call.arguments as List<Object?>;
+    try {
+      return jsonEncode(
+          await channel.invokeMethod<Object?>(method, jsonDecode(args)));
+    } on PlatformException catch (e) {
+      return jsonEncode({'error': e.code});
+    }
+  }
+
+  @override
+  Future<ui.AppExitResponse> didRequestAppExit() async {
+    final exit = await _channel.invokeMethod<bool>('exitRequested');
+    return exit! ? ui.AppExitResponse.exit : ui.AppExitResponse.cancel;
   }
 
   bool _reportKey(KeyEvent event) {
@@ -46,7 +69,9 @@ class _ButtonAppState extends State<ButtonApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     return ViewCollection(views: [
       for (final view in WidgetsBinding.instance.platformDispatcher.views)
-        View(view: view, child: const MaterialApp(home: ButtonPage())),
+        View(
+            view: view,
+            child: const MaterialApp(title: 'Button App', home: ButtonPage())),
     ]);
   }
 }

@@ -12,7 +12,7 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | WIN-002 | Window resizes reach Flutter | done | - | `tests/tst_buttonclick.cpp` |
 | WIN-003 | Open secondary windows (multi-window) | done | - | `tests/tst_closewindow.cpp` |
 | WIN-004 | Closing a window leaves the others running | done | - | `tests/tst_closewindow.cpp` |
-| WIN-005 | Closing the last window shuts down the engine | done | - | `tests/tst_closewindow.cpp` |
+| WIN-005 | Closing the last window shuts down the engine | done | The app can veto it, see DESK-001 | `tests/tst_closewindow.cpp`, `tests/tst_platform.cpp` |
 | WIN-006 | HiDPI | done | - | - |
 | WIN-007 | Metrics update when only the device pixel ratio changes | todo | - | - |
 | WIN-008 | Window focus | todo | `FlutterEngineSendViewFocusEvent` | - |
@@ -57,12 +57,13 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 
 | ID | Feature | Status | Notes | Tests |
 |---|---|---|---|---|
-| DESK-001 | Clipboard, app title and app exit (`flutter/platform`) | todo | - | - |
+| DESK-001 | Clipboard, app title and app exit (`flutter/platform`) | done | The title goes to the main window, as Flutter doesn't say which view it's for | `tests/tst_platform.cpp` |
 | DESK-002 | Mouse cursor shapes (`flutter/mousecursor`) | todo | - | - |
 | DESK-003 | App lifecycle (`flutter/lifecycle`) | todo | - | - |
 | DESK-004 | Dark mode and text scale (`flutter/settings`) | todo | - | - |
 | DESK-005 | Locales | todo | `FlutterEngineUpdateLocales` | - |
 | DESK-006 | Accessibility: semantics tree to `QAccessible` | todo | - | - |
+| DESK-007 | System sounds (`SystemSound.play` in `flutter/platform`) | todo | - | - |
 
 ## Embedding API
 
