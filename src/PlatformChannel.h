@@ -21,7 +21,7 @@ class QJsonValue;
 namespace KDAB {
 class Embedder;
 
-/// Implements the flutter/platform channel: clipboard, application title and exit
+/// Implements the flutter/platform channel: clipboard, application title, system sounds and exit
 class PlatformChannel
 {
 public:

@@ -15,8 +15,8 @@
 
 #include "binary_messenger_impl.h"
 
+#include <QApplication>
 #include <QClipboard>
-#include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -78,6 +78,11 @@ void PlatformChannel::handleMethod(const QString &method, const QJsonValue &args
         reply(success());
     } else if (method == "System.exitApplication") {
         exitApplication(args.toObject(), reply);
+    } else if (method == "SystemSound.play") {
+        // The others are for touch screens, Flutter's desktop embedders ignore them too
+        if (args == "SystemSoundType.alert")
+            QApplication::beep();
+        reply(success());
     } else if (method == "SystemNavigator.pop") {
         reply(success());
         QCoreApplication::exit();

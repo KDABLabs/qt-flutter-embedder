@@ -63,7 +63,7 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | DESK-004 | Dark mode and text scale (`flutter/settings`) | todo | - | - |
 | DESK-005 | Locales | todo | `FlutterEngineUpdateLocales` | - |
 | DESK-006 | Accessibility: semantics tree to `QAccessible` | todo | - | - |
-| DESK-007 | System sounds (`SystemSound.play` in `flutter/platform`) | todo | - | - |
+| DESK-007 | System sounds (`SystemSound.play` in `flutter/platform`) | done | Only the alert, like Flutter's other desktop embedders | `tests/tst_platform.cpp` |
 
 ## Embedding API
 

@@ -10,6 +10,7 @@
 */
 
 #include "ButtonApp.h"
+#include "XBell.h"
 
 #include <QClipboard>
 #include <QJsonObject>
@@ -88,6 +89,21 @@ private Q_SLOTS:
         QGuiApplication::clipboard()->clear();
         ctrl({ Qt::Key_C, 54, 0x63, "\x03" });
         QTRY_COMPARE(QGuiApplication::clipboard()->text(), "other");
+    }
+
+    // DESK-007
+    void systemSound()
+    {
+        XBell bell;
+        QVERIFY(bell.isValid());
+
+        m_app.invokeAndWait(s_platform, "SystemSound.play", "SystemSoundType.alert");
+        QTRY_COMPARE(bell.count(), 1);
+
+        m_app.invokeAndWait(s_platform, "SystemSound.play", "SystemSoundType.click");
+        m_app.invokeAndWait(s_platform, "SystemSound.play", "SystemSoundType.tick");
+        QTest::qWait(100);
+        QCOMPARE(bell.count(), 1);
     }
 
     void exitApplication_data()
