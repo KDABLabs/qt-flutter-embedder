@@ -70,8 +70,7 @@ private Q_SLOTS:
         send(QEvent::KeyPress, key);
         send(QEvent::KeyRelease, key);
 
-        QEXPECT_FAIL("", "The framework never gets the key events", Abort);
-        QTRY_COMPARE_WITH_TIMEOUT(m_app.keys().size(), 2, 200);
+        QTRY_COMPARE_WITH_TIMEOUT(m_app.keys().size(), 2, 1000);
         const auto after = engineTime();
 
         const ButtonApp::Key press = m_app.keys().at(0);
@@ -96,8 +95,7 @@ private Q_SLOTS:
         send(QEvent::KeyPress, s_a, true);
         send(QEvent::KeyRelease, s_a);
 
-        QEXPECT_FAIL("", "The framework never gets the key events", Abort);
-        QTRY_COMPARE_WITH_TIMEOUT(types(), QStringList({ "down", "repeat", "up" }), 200);
+        QTRY_COMPARE_WITH_TIMEOUT(types(), QStringList({ "down", "repeat", "up" }), 1000);
     }
 
     // INPUT-007
@@ -106,8 +104,7 @@ private Q_SLOTS:
         send(QEvent::KeyPress, s_exclam);
         send(QEvent::KeyRelease, s_1);
 
-        QEXPECT_FAIL("", "The framework never gets the key events", Abort);
-        QTRY_COMPARE_WITH_TIMEOUT(types(), QStringList({ "down", "up" }), 200);
+        QTRY_COMPARE_WITH_TIMEOUT(types(), QStringList({ "down", "up" }), 1000);
         QCOMPARE(m_app.keys().at(1).logical, m_app.keys().at(0).logical);
     }
 
@@ -122,8 +119,7 @@ private Q_SLOTS:
         send(QEvent::KeyPress, s_enter);
         send(QEvent::KeyRelease, s_enter);
 
-        QEXPECT_FAIL("", "The framework never gets the key events", Abort);
-        QTRY_COMPARE_WITH_TIMEOUT(types(), QStringList({ "down", "up", "down", "up" }), 200);
+        QTRY_COMPARE_WITH_TIMEOUT(types(), QStringList({ "down", "up", "down", "up" }), 1000);
         QCOMPARE(m_app.keys().at(1).physical, m_app.keys().at(0).physical);
     }
 

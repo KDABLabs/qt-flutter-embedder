@@ -90,7 +90,8 @@ target_include_directories(
          3rdparty/flutter/engine/src/flutter/..)
 
 add_library(qtembedder_core STATIC src/Embedder.cpp src/FlutterWindow.cpp
-                                   src/3rdparty/flutter/glfw_shell.cpp)
+                                   src/3rdparty/flutter/glfw_shell.cpp
+                                   src/3rdparty/flutter/key_mapping.cpp)
 
 target_include_directories(qtembedder_core PUBLIC src)
 target_link_libraries(

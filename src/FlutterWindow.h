@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include <QHash>
 #include <QWindow>
 
 #include <embedder.h>
@@ -50,16 +51,20 @@ protected:
     void mouseMoveEvent(QMouseEvent *ev) override;
 
     void sendMouseEventToFlutter(QMouseEvent *ev);
-    void sendKeyEventToFlutter(QKeyEvent *ev, FlutterKeyEventType type);
+    void sendKeyEventToFlutter(QKeyEvent *ev);
+
+    void focusOutEvent(QFocusEvent *ev) override;
 
     void closeEvent(QCloseEvent *ev) override;
 
 private:
     friend class Embedder;
     void sendSizeMetrics(QSize);
+    void sendRawKeyEventToFlutter(QKeyEvent *ev, quint64 logical);
     Embedder &m_embedder;
     const FlutterViewId m_id;
     bool m_closed = false;
     bool m_pointerDown = false;
+    QHash<quint64, quint64> m_pressedKeys; // physical to logical
 };
 }
