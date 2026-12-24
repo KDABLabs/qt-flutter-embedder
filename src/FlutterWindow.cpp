@@ -137,12 +137,12 @@ bool FlutterWindow::isViewFocused() const
     return QGuiApplication::focusWindow() == this;
 }
 
-void FlutterWindow::setViewCursor(Qt::CursorShape shape)
+void FlutterWindow::setViewCursor(const QCursor &cursor)
 {
     if (m_host)
-        m_host->setViewCursor(shape);
+        m_host->setViewCursor(cursor);
     else
-        setCursor(shape);
+        setCursor(cursor);
 }
 
 void FlutterWindow::setHost(ViewHost *host)
@@ -226,6 +226,12 @@ bool FlutterWindow::event(QEvent *ev)
     }
     case QEvent::ShortcutOverride:
         // Otherwise the shortcuts of the surrounding widgets steal keys like Ctrl+C from the text fields
+        if (PlatformView *view = m_embedder.m_platformViews->focusedView()) {
+            ev->ignore();
+            view->handleEvent(*ev);
+            m_overrodeShortcut = ev->isAccepted();
+            return m_overrodeShortcut;
+        }
         if (m_embedder.m_textInput->query(m_id, Qt::ImEnabled).toBool()
             && QInputControl::isCommonTextEditShortcut(static_cast<QKeyEvent *>(ev))) {
             m_overrodeShortcut = true;
@@ -235,6 +241,9 @@ bool FlutterWindow::event(QEvent *ev)
         break;
     case QEvent::InputMethodQuery: {
         auto queryEvent = static_cast<QInputMethodQueryEvent *>(ev);
+        if (m_embedder.m_platformViews->handleInputMethodQuery(*queryEvent))
+            return true;
+
         const auto queries = queryEvent->queries();
         for (uint bit = 1; bit; bit <<= 1) {
             const auto query = Qt::InputMethodQuery(bit);
@@ -406,9 +415,16 @@ void FlutterWindow::sendPendingInput()
     while (m_embedder.engine() && !m_waitingForKeyReply && !m_pendingInput.isEmpty()) {
         const PendingInput message = m_pendingInput.dequeue();
         if (message.inputMethodEvent) {
+            if (PlatformView *view = m_embedder.m_platformViews->focusedView()) {
+                view->handleEvent(*message.inputMethodEvent);
+                continue;
+            }
             m_embedder.m_textInput->handleInputMethodEvent(m_id, *message.inputMethodEvent);
             continue;
         }
+
+        if (sendToPlatformView(message))
+            continue;
 
         const QByteArray character = message.text.toUtf8();
 
@@ -437,6 +453,28 @@ void FlutterWindow::sendPendingInput()
                     window->onKeyReply(message, QJsonDocument::fromJson(json)["handled"].toBool());
             });
     }
+}
+
+bool FlutterWindow::sendToPlatformView(const PendingInput &message)
+{
+    const bool wasUsed = m_platformViewKeys.contains(message.physical);
+    if (message.type == kFlutterKeyEventTypeUp)
+        m_platformViewKeys.remove(message.physical);
+
+    // Flutter keeps getting the keys that it already has as pressed
+    PlatformView *view = m_embedder.m_platformViews->focusedView();
+    const bool isFlutterRepeat = message.type == kFlutterKeyEventTypeRepeat && !wasUsed;
+    if (!view || message.synthesized || isFlutterRepeat)
+        return wasUsed;
+
+    const std::unique_ptr<QKeyEvent> ev(message.qtEvent->clone());
+    ev->ignore();
+    view->handleEvent(*ev);
+    if (message.type == kFlutterKeyEventTypeDown && ev->isAccepted()) {
+        m_platformViewKeys.insert(message.physical);
+        return true;
+    }
+    return wasUsed;
 }
 
 void FlutterWindow::onKeyReply(const PendingInput &message, bool handled)

@@ -57,7 +57,7 @@ public:
     qreal viewPixelRatio() const;
     bool isViewShown() const;
     bool isViewFocused() const;
-    void setViewCursor(Qt::CursorShape);
+    void setViewCursor(const QCursor &);
 
 Q_SIGNALS:
     /// Tab or backtab was pressed in the last or first Flutter widget. Only happens in routes using
@@ -141,6 +141,8 @@ private:
 
     void enqueueInput(const PendingInput &);
     void sendPendingInput();
+    /// Returns whether a platform view used the key, in which case Flutter must not know about it
+    bool sendToPlatformView(const PendingInput &);
     void onKeyReply(const PendingInput &, bool handled);
     /// Gives Qt a key that Flutter didn't use
     void returnKey(const PendingInput &);
@@ -154,6 +156,7 @@ private:
     bool m_canSwap = false; // Whether the frame started on the current surface
     QHash<quint64, quint64> m_pressedKeys; // physical to logical
     QSet<quint64> m_returnedKeys; // physical, the ones whose press went to the parent
+    QSet<quint64> m_platformViewKeys; // physical, the ones whose press was used by a platform view
     QQueue<PendingInput> m_pendingInput;
     bool m_overrodeShortcut = false;
     bool m_waitingForKeyReply = false;

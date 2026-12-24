@@ -13,8 +13,16 @@
 #include "Embedder.h"
 #include "FlutterWindow.h"
 #include "PointerInput.h"
+#include "TextInput.h"
+#include "binary_messenger_impl.h"
 
+#include <flutter/standard_message_codec.h>
 #include <flutter/standard_method_codec.h>
+
+#include <QInputMethodQueryEvent>
+#include <QMouseEvent>
+#include <QPointer>
+#include <QWheelEvent>
 
 #include <optional>
 #include <utility>
@@ -34,6 +42,9 @@ enum Action {
     ActionPointerUp = 6
 };
 static constexpr int64_t s_mouseSource = 8194;
+
+static const char s_channel[] = "flutter/platform_views";
+static const char s_packageChannel[] = "qtembedder/platform_views"; // See packages/qtembedder
 
 static std::optional<int64_t> toInt(const EncodableValue &value)
 {
@@ -68,8 +79,18 @@ static void badArguments(flutter::MethodResult<> &result)
 
 PlatformViews::PlatformViews(Embedder &embedder)
     : m_embedder(embedder)
+    , m_hitTestContext(std::make_unique<QObject>())
 {
-    flutter::MethodChannel<> channel(embedder.binaryMessenger(), "flutter/platform_views",
+    // Sent when the app starts, and again on each hot restart
+    embedder.binaryMessenger()->SetMessageHandler(s_packageChannel, [this](const uint8_t *, size_t, const flutter::BinaryReply &reply) {
+        m_hasDartPackage = true;
+        m_hitTests.clear();
+        m_waitingForHitTest = false;
+        m_hitTestContext = std::make_unique<QObject>();
+        reply(nullptr, 0);
+    });
+
+    flutter::MethodChannel<> channel(embedder.binaryMessenger(), s_channel,
                                      &flutter::StandardMethodCodec::GetInstance());
     channel.SetMethodCallHandler([this](const flutter::MethodCall<> &call, std::unique_ptr<Result> result) {
         handleMethod(call.method_name(), call.arguments() ? *call.arguments() : EncodableValue(), *result);
@@ -94,6 +115,186 @@ void PlatformViews::updatePixelRatio()
 void PlatformViews::clear()
 {
     m_views.clear();
+    m_focusedView = -1;
+    m_hoveredView = -1;
+    m_mouse.reset();
+    m_hitTests.clear();
+}
+
+void PlatformViews::erase(int64_t id)
+{
+    if (id == m_focusedView)
+        setFocusedView(-1);
+    if (id == m_hoveredView)
+        m_hoveredView = -1;
+    m_views.erase(id);
+}
+
+PlatformView *PlatformViews::focusedView() const
+{
+    const auto it = m_views.find(m_focusedView);
+    return it == m_views.end() ? nullptr : it->second.view.get();
+}
+
+void PlatformViews::setFocusedView(int64_t id)
+{
+    if (id == m_focusedView)
+        return;
+
+    if (PlatformView *old = focusedView()) {
+        QFocusEvent ev(QEvent::FocusOut);
+        old->handleEvent(ev);
+    }
+
+    m_focusedView = id;
+    if (PlatformView *view = focusedView()) {
+        QFocusEvent ev(QEvent::FocusIn);
+        view->handleEvent(ev);
+    }
+    m_embedder.m_textInput->updateInputMethod(Qt::ImQueryAll);
+}
+
+bool PlatformViews::handleInputMethodQuery(QInputMethodQueryEvent &ev)
+{
+    PlatformView *view = focusedView();
+    if (!view)
+        return false;
+
+    view->handleEvent(ev);
+    const QPointF offset = m_views.at(m_focusedView).offset;
+    for (const auto query : { Qt::ImCursorRectangle, Qt::ImAnchorRectangle, Qt::ImInputItemClipRectangle }) {
+        if (const QVariant value = ev.value(query); ev.queries() & query && value.isValid())
+            ev.setValue(query, value.toRectF().translated(offset));
+    }
+    ev.accept();
+    return true;
+}
+
+void PlatformViews::mouseMoved(const FlutterWindow &window, QPointF pos)
+{
+    m_mouse = HitTest { .window = window.id(), .pos = pos };
+    updateHover();
+}
+
+void PlatformViews::mouseLeft()
+{
+    m_mouse.reset();
+    hover(-1, {});
+}
+
+void PlatformViews::updateHover()
+{
+    if (!m_mouse || !m_hasDartPackage || (m_views.empty() && m_hitTests.isEmpty()))
+        return;
+
+    // Only the last position matters
+    if (!m_hitTests.isEmpty() && !m_hitTests.last().wheelEvent)
+        m_hitTests.removeLast();
+    enqueueHitTest(*m_mouse);
+}
+
+bool PlatformViews::handleWheelEvent(const FlutterWindow &window, const QWheelEvent &ev)
+{
+    if (!m_hasDartPackage || (m_views.empty() && m_hitTests.isEmpty() && !m_waitingForHitTest))
+        return false;
+
+    enqueueHitTest({ .window = window.id(), .pos = ev.position(), .wheelEvent = std::shared_ptr<QWheelEvent>(ev.clone()) });
+    return true;
+}
+
+void PlatformViews::enqueueHitTest(const HitTest &hitTest)
+{
+    m_hitTests.enqueue(hitTest);
+    sendHitTest();
+}
+
+/// Sends one at a time, so that the moves are compressed if Flutter is busy
+void PlatformViews::sendHitTest()
+{
+    if (m_waitingForHitTest || m_hitTests.isEmpty() || !m_embedder.engine())
+        return;
+
+    const HitTest hitTest = m_hitTests.dequeue();
+    const auto &codec = flutter::StandardMessageCodec::GetInstance();
+    const auto message = codec.EncodeMessage(EncodableValue(EncodableList { EncodableValue(int64_t(hitTest.window)),
+                                                             EncodableValue(hitTest.pos.x()), EncodableValue(hitTest.pos.y()) }));
+    m_waitingForHitTest = true;
+    m_embedder.binaryMessenger()->Send(
+        s_packageChannel, message->data(), message->size(),
+        [this, hitTest, context = QPointer(m_hitTestContext.get()), &codec](const uint8_t *data, size_t size) {
+            if (!context)
+                return;
+
+            m_waitingForHitTest = false;
+            const auto reply = size ? codec.DecodeMessage(data, size) : nullptr;
+            const auto list = reply ? std::get_if<EncodableList>(reply.get()) : nullptr;
+            if (list && list->size() == 3)
+                onHitTestReply(hitTest, toInt((*list)[0]).value_or(-1), { toDouble((*list)[1]).value_or(0), toDouble((*list)[2]).value_or(0) });
+            else
+                onHitTestReply(hitTest, -1, {});
+            sendHitTest();
+        });
+}
+
+void PlatformViews::onHitTestReply(const HitTest &hitTest, int64_t id, QPointF pos)
+{
+    if (!hitTest.wheelEvent) {
+        // It can have left or been pressed meanwhile
+        if (m_mouse && m_mouse->window == hitTest.window && !m_embedder.m_pointerInput->isPressed())
+            hover(id, pos);
+        return;
+    }
+
+    const QWheelEvent &ev = *hitTest.wheelEvent;
+    const View *view = find(id);
+    if (view && sendWheelEvent(ev, *view->view, pos))
+        return;
+
+    if (const FlutterWindow *window = m_embedder.windowForId(hitTest.window))
+        m_embedder.m_pointerInput->sendWheelEvent(*window, ev);
+}
+
+void PlatformViews::hover(int64_t id, QPointF pos)
+{
+    const int64_t oldId = std::exchange(m_hoveredView, id);
+    if (const View *old = find(oldId); old && oldId != id) {
+        QEvent leave(QEvent::Leave);
+        old->view->handleEvent(leave);
+    }
+
+    if (const View *view = find(id)) {
+        QMouseEvent move(QEvent::MouseMove, pos, pos, Qt::NoButton, Qt::NoButton, QGuiApplication::keyboardModifiers());
+        view->view->handleEvent(move);
+        if (oldId != id)
+            updateCursor(); // When it leaves, Flutter sets it
+    }
+}
+
+void PlatformViews::updateCursor()
+{
+    const View *view = find(m_hoveredView);
+    FlutterWindow *window = m_mouse ? m_embedder.windowForId(m_mouse->window) : nullptr;
+    if (view && window)
+        window->setViewCursor(view->view->cursor());
+}
+
+bool PlatformViews::sendWheelEvent(const QWheelEvent &ev, PlatformView &view, QPointF pos)
+{
+    // Once Flutter starts scrolling with a trackpad, it gets the rest of the gesture
+    const bool isPanning = ev.phase() != Qt::NoScrollPhase && m_embedder.m_pointerInput->isPanning();
+    const bool isEnd = ev.phase() == Qt::ScrollEnd;
+    if (isPanning && !isEnd)
+        return false;
+
+    QWheelEvent local(pos, pos, ev.pixelDelta(), ev.angleDelta(), ev.buttons(), ev.modifiers(), ev.phase(), ev.inverted(), ev.source(),
+                      ev.pointingDevice());
+    local.setTimestamp(ev.timestamp());
+    local.ignore();
+    view.handleEvent(local);
+
+    // Flutter would start scrolling, but it's not known yet whether the view uses it
+    const bool isEmptyBegin = ev.phase() == Qt::ScrollBegin && ev.pixelDelta().isNull() && ev.angleDelta().isNull();
+    return (local.isAccepted() && !isPanning) || isEmptyBegin;
 }
 
 PlatformViews::View *PlatformViews::find(int64_t id)
@@ -112,7 +313,15 @@ void PlatformViews::handleMethod(const std::string &method, const EncodableValue
         return;
     }
 
-    if (method == "clearFocus" || method == "synchronizeToNativeViewHierarchy") {
+    if (method == "clearFocus") {
+        // It can come after another one got the focus
+        if (toInt(args) == m_focusedView)
+            setFocusedView(-1);
+        result.Success();
+        return;
+    }
+
+    if (method == "synchronizeToNativeViewHierarchy") {
         result.Success();
         return;
     }
@@ -134,8 +343,13 @@ void PlatformViews::handleMethod(const std::string &method, const EncodableValue
     } else if (method == "resize") {
         resize(*map, result);
     } else {
-        if (method == "dispose")
-            m_views.erase(toInt(valueOf(*map, "id")).value_or(-1));
+        const int64_t id = toInt(valueOf(*map, "id")).value_or(-1);
+        if (method == "dispose") {
+            erase(id);
+        } else if (View *view = find(id); view && method == "offset") {
+            view->offset = { toDouble(valueOf(*map, "left")).value_or(0), toDouble(valueOf(*map, "top")).value_or(0) };
+            updateHover();
+        }
         result.Success();
     }
 }
@@ -166,7 +380,7 @@ void PlatformViews::create(const EncodableMap &args, Result &result)
         params = QByteArray(reinterpret_cast<const char *>(bytes->data()), qsizetype(bytes->size()));
 
     // After a hot restart the ids start over, and the old views were never disposed
-    m_views.erase(*id);
+    erase(*id);
 
     m_pixelRatio = m_embedder.mainWindow().viewPixelRatio();
     auto view = factory->second(m_embedder, { .size = size, .pixelRatio = m_pixelRatio, .creationParams = params });
@@ -176,7 +390,17 @@ void PlatformViews::create(const EncodableMap &args, Result &result)
     }
 
     const int64_t textureId = view->textureId();
-    m_views[*id] = { std::move(view), size };
+    view->cursorChanged = [this, id = *id] {
+        if (id == m_hoveredView)
+            updateCursor();
+    };
+    view->focusRequested = [this, id = *id] {
+        if (id == m_focusedView || !m_embedder.engine())
+            return;
+        flutter::MethodChannel<> channel(m_embedder.binaryMessenger(), s_channel, &flutter::StandardMethodCodec::GetInstance());
+        channel.InvokeMethod("viewFocused", std::make_unique<EncodableValue>(id));
+    };
+    m_views[*id] = { std::move(view), size, {} };
     result.Success(EncodableValue(textureId));
 }
 

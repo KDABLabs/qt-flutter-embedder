@@ -21,7 +21,7 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_INCLUDE_CURRENT_DIRS ON)
 
-find_package(Qt6 6.12 NO_MODULE REQUIRED COMPONENTS Widgets OpenGL GuiPrivate Quick)
+find_package(Qt6 6.12 NO_MODULE REQUIRED COMPONENTS Widgets OpenGL GuiPrivate QuickPrivate)
 
 if(MSVC)
   # Windows is not tested, this probably doesn't work
@@ -103,7 +103,7 @@ endif()
 
 # Separate, so that QWidget applications don't need QtQuick
 add_library(qtembedder_quick STATIC src/FlutterItem.cpp src/QmlPlatformView.cpp)
-target_link_libraries(qtembedder_quick PUBLIC qtembedder_core Qt6::Quick)
+target_link_libraries(qtembedder_quick PUBLIC qtembedder_core Qt6::QuickPrivate)
 
 add_executable(qtembedder main.cpp)
 target_link_libraries(qtembedder qtembedder_core qtembedder_quick)

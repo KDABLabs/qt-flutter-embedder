@@ -8,13 +8,10 @@
 
   Contact KDAB at <info@kdab.com> for commercial licensing options.
 */
-#include "ButtonApp.h"
+#include "PlatformViewApp.h"
 #include "FlutterItem.h"
-#include "QmlPlatformView.h"
 
 #include <QPointer>
-#include <QQmlContext>
-#include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QScreen>
@@ -22,63 +19,6 @@
 
 using namespace KDAB;
 using Feature = Embedder::Feature;
-
-static const QString s_type = "test-view";
-
-/// The QML view sets itself here
-class Probe : public QObject
-{
-    Q_OBJECT
-    Q_PROPERTY(QQuickItem *item READ item WRITE setItem)
-public:
-    QQuickItem *item() const { return m_item; }
-    void setItem(QQuickItem *item) { m_item = item; }
-
-private:
-    QPointer<QQuickItem> m_item;
-};
-
-/// An app with the QML view registered
-class PlatformViewApp : public ButtonApp
-{
-public:
-    PlatformViewApp()
-    {
-        m_qmlEngine.rootContext()->setContextProperty("probe", &m_probe);
-        beforeRun = [this](Embedder &embedder) {
-            QmlPlatformView::registerType(embedder, s_type.toStdString(), QUrl::fromLocalFile(QML_DIR "/TestView.qml"), &m_qmlEngine);
-            QmlPlatformView::registerType(embedder, "missing", QUrl::fromLocalFile(QML_DIR "/Missing.qml"));
-            QmlPlatformView::registerType(embedder, "not-an-item", QUrl::fromLocalFile(QML_DIR "/NotAnItem.qml"));
-        };
-    }
-
-    /// The root of the last created view, nullptr if it was destroyed
-    QQuickItem *item() const
-    {
-        return m_probe.item();
-    }
-
-    bool show(QSize size, const QJsonObject &params = {})
-    {
-        const auto count = platformViews().size();
-        showPlatformView(s_type, size, params);
-        return QTest::qWaitFor([&] { return platformViews().size() > count; }) && item();
-    }
-
-    QString log(const char *name) const
-    {
-        return item()->property(name).toString();
-    }
-
-    FlutterWindow &window() const
-    {
-        return embedder().mainWindow();
-    }
-
-private:
-    Probe m_probe;
-    QQmlEngine m_qmlEngine;
-};
 
 /// The tests share one engine, except for the ones about rendering and lifetime
 class TestPlatformView : public QObject
@@ -142,14 +82,14 @@ private Q_SLOTS:
         const QPointer item = m_app.item();
         QCOMPARE(item->size(), QSizeF(200, 100));
 
-        m_app.showPlatformView(s_type, { 260, 200 });
+        m_app.showPlatformView(PlatformViewApp::s_type, { 260, 200 });
         QTRY_COMPARE(item->size(), QSizeF(260, 200));
         QTRY_COMPARE(pixel(m_app.window(), { 250, 95 }), QColor("green"));
         QTRY_COMPARE(pixel(m_app.window(), { 250, 105 }), QColor("blue"));
         QTRY_COMPARE(pixel(m_app.window(), { 250, 190 }), QColor("blue"));
         QCOMPARE(m_app.item(), item);
 
-        m_app.showPlatformView(s_type, { 80, 40 });
+        m_app.showPlatformView(PlatformViewApp::s_type, { 80, 40 });
         QTRY_COMPARE(item->size(), QSizeF(80, 40));
         QTRY_COMPARE(pixel(m_app.window(), { 70, 15 }), QColor("green"));
         QTRY_COMPARE(pixel(m_app.window(), { 70, 25 }), QColor("blue"));
@@ -160,7 +100,7 @@ private Q_SLOTS:
     {
         QVERIFY(m_app.show({ 50, 50 }, { { "animated", true } }));
         for (int i = 0; i < 40; ++i)
-            m_app.showPlatformView(s_type, { 50 + i * 5, 50 + i * 5 }, { { "animated", true } });
+            m_app.showPlatformView(PlatformViewApp::s_type, { 50 + i * 5, 50 + i * 5 }, { { "animated", true } });
         QTRY_COMPARE(m_app.item()->size(), QSizeF(245, 245));
         QTRY_COMPARE(pixel(m_app.window(), { 235, 115 }), QColor("green"));
         QTRY_COMPARE(pixel(m_app.window(), { 235, 130 }), QColor("blue"));
@@ -453,7 +393,7 @@ private:
 
     static QJsonObject createArgs(int id)
     {
-        return { { "id", id }, { "viewType", s_type }, { "width", 100 }, { "height", 100 }, { "direction", 0 } };
+        return { { "id", id }, { "viewType", PlatformViewApp::s_type }, { "width", 100 }, { "height", 100 }, { "direction", 0 } };
     }
 
     QJsonValue invoke(const QString &method, const QJsonValue &args)

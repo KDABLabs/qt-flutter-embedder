@@ -105,6 +105,16 @@ Despite its name, `AndroidView` works on any platform with this embedder, as its
 
 It's part of Flutter's scene, so it can be scrolled, clipped or covered by other widgets. In a scrollable, add `gestureRecognizers` to choose which gestures go to the QML instead.
 
+Clicks, touch and the keyboard work out of the box. `AndroidView` doesn't forward hover and the wheel, so add our package to the app's `pubspec.yaml` for those. There's nothing to call:
+
+```yaml
+dependencies:
+  qtembedder:
+    path: <qt-flutter-embedder>/packages/qtembedder
+```
+
+The QML gets the wheel and the keys first, and Flutter gets what it doesn't use.
+
 For content that isn't QML, implement `PlatformView` and use `Embedder::registerViewType()`.
 
 ## Troubleshooting

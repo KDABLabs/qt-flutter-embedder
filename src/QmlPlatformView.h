@@ -35,6 +35,8 @@ public:
     int64_t textureId() const override;
     void resize(QSizeF, qreal pixelRatio) override;
     void handleInput(const PlatformViewInput &) override;
+    void handleEvent(QEvent &) override;
+    QCursor cursor() const override;
 
 private:
     class Scene;

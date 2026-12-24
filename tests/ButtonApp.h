@@ -229,11 +229,14 @@ public:
         invokeAndWait("showTexture", {}, qint64(id));
     }
 
-    /// Shows a platform view in a list at the top left, in all views
-    void showPlatformView(const QString &type, QSize size, const QJsonObject &params = {})
+    /// Shows a platform view in a list at the top left, in all views.
+    /// The options are quarterTurns, and covered to have another widget on top.
+    void showPlatformView(const QString &type, QSize size, const QJsonObject &params = {}, const QJsonObject &options = {})
     {
-        invokeAndWait("showPlatformView", {},
-                      QJsonObject { { "type", type }, { "width", size.width() }, { "height", size.height() }, { "params", params } });
+        QJsonObject view = { { "type", type }, { "width", size.width() }, { "height", size.height() }, { "params", params } };
+        for (auto it = options.begin(); it != options.end(); ++it)
+            view[it.key()] = it.value();
+        invokeAndWait("showPlatformView", {}, view);
     }
 
     void hidePlatformView()
@@ -351,6 +354,11 @@ public:
     double scrollOffset() const
     {
         return m_scrollOffset;
+    }
+
+    void resetScrollOffset()
+    {
+        m_scrollOffset = 0;
     }
 
     static QPoint listCenter(const QWindow &window)

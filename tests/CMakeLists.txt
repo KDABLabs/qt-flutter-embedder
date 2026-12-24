@@ -26,6 +26,8 @@ add_custom_command(
   COMMAND "${FLUTTER_EXE}" build bundle --debug
           "--asset-dir=${BUTTON_APP_DIR}/build/flutter_assets"
   DEPENDS button_app/lib/main.dart button_app/pubspec.yaml
+          ${CMAKE_SOURCE_DIR}/packages/qtembedder/lib/qtembedder.dart
+          ${CMAKE_SOURCE_DIR}/packages/qtembedder/pubspec.yaml
   WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/button_app"
   COMMENT "Building the button_app flutter bundle"
   VERBATIM)
@@ -69,9 +71,12 @@ add_button_app_test(tst_quit)
 add_button_app_test(tst_texture)
 add_button_app_test(tst_quick)
 target_link_libraries(tst_quick qtembedder_quick)
-add_button_app_test(tst_platformview)
-target_link_libraries(tst_platformview qtembedder_quick)
-target_compile_definitions(tst_platformview PRIVATE QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml")
+foreach(name tst_platformview tst_platformviewinput)
+  add_button_app_test(${name})
+  target_sources(${name} PRIVATE PlatformViewApp.h)
+  target_link_libraries(${name} qtembedder_quick)
+  target_compile_definitions(${name} PRIVATE QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml")
+endforeach()
 add_button_app_test(tst_platform)
 find_package(X11 REQUIRED)
 target_sources(tst_platform PRIVATE XBell.cpp)

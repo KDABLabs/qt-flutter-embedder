@@ -8,3 +8,5 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  qtembedder:
+    path: ../../packages/qtembedder

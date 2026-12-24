@@ -300,9 +300,9 @@ bool FlutterItem::isFocused() const
     return hasActiveFocus();
 }
 
-void FlutterItem::setViewCursor(Qt::CursorShape shape)
+void FlutterItem::setViewCursor(const QCursor &cursor)
 {
-    setCursor(shape);
+    setCursor(cursor);
 }
 
 void FlutterItem::returnKey(QKeyEvent &ev)

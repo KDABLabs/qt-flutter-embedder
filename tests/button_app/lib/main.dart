@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:qtembedder/qtembedder.dart';
 
 const _channel = MethodChannel('qtembedder.kdab.com/buttonTest');
 
@@ -47,6 +48,12 @@ class _ButtonAppState extends State<ButtonApp> with WidgetsBindingObserver {
               node.context?.findAncestorWidgetOfExactType<EditableText>() !=
               null)
           .requestFocus();
+      return 'null';
+    }
+
+    // What a hot restart does
+    if (call.method == 'registerPlugins') {
+      QtEmbedder.registerWith();
       return 'null';
     }
 
@@ -218,6 +225,16 @@ class _ButtonPageState extends State<ButtonPage> {
               const Align(alignment: Alignment.centerLeft, child: RedImage()),
               const Align(
                   alignment: Alignment.topLeft, child: PlatformViewList()),
+              ValueListenableBuilder(
+                valueListenable: _platformView,
+                builder: (_, view, __) => view?['covered'] == true
+                    ? const Align(
+                        alignment: Alignment.topLeft,
+                        child: ColoredBox(
+                            color: Colors.black,
+                            child: SizedBox(width: 300, height: 300)))
+                    : const SizedBox(),
+              ),
               Align(
                 alignment: Alignment.centerRight,
                 child: SizedBox(
@@ -273,12 +290,15 @@ class PlatformViewList extends StatelessWidget {
                       child: SizedBox(
                         width: (view['width'] as num).toDouble(),
                         height: (view['height'] as num).toDouble(),
-                        child: AndroidView(
-                          viewType: view['type'] as String,
-                          creationParams: view['params'],
-                          creationParamsCodec: const StandardMessageCodec(),
-                          onPlatformViewCreated: (id) => _channel
-                              .invokeMethod<void>('platformViewCreated', id),
+                        child: RotatedBox(
+                          quarterTurns: view['quarterTurns'] as int? ?? 0,
+                          child: AndroidView(
+                            viewType: view['type'] as String,
+                            creationParams: view['params'],
+                            creationParamsCodec: const StandardMessageCodec(),
+                            onPlatformViewCreated: (id) => _channel
+                                .invokeMethod<void>('platformViewCreated', id),
+                          ),
                         ),
                       ),
                     ),

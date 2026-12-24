@@ -128,6 +128,7 @@ private:
     friend class PlatformViews;
     friend class PointerInput;
     friend class QuitHandler;
+    friend class TextInput;
 
     /// The current time for Flutter's events, in microseconds
     static size_t timestamp();

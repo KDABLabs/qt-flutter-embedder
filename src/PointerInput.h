@@ -38,6 +38,8 @@ public:
 
     void handleMouseEvent(const FlutterWindow &, const QMouseEvent &);
     void handleWheelEvent(const FlutterWindow &, const QWheelEvent &);
+    /// Skips the platform views
+    void sendWheelEvent(const FlutterWindow &, const QWheelEvent &);
     void handleGestureEvent(const FlutterWindow &, const QNativeGestureEvent &);
     void handleEnter(const FlutterWindow &, QPointF pos);
     void handleLeave(const FlutterWindow &);
@@ -47,6 +49,10 @@ public:
     /// Returns the button that was pressed at the given time, in milliseconds since the engine's epoch.
     /// Platform views only get the time, and possibly after other events, as gestures are disambiguated first.
     Qt::MouseButton buttonPressedAt(int64_t time) const;
+
+    bool isPressed() const;
+    /// Returns whether Flutter is in the middle of a trackpad scroll
+    bool isPanning() const;
 
 private:
     /// Adds the pointer to the window's view, unless it's already there

@@ -44,6 +44,8 @@ public:
     /// Handles a key press that the framework didn't. Returns whether it was used.
     bool handleKeyPress(FlutterViewId, int key, Qt::KeyboardModifiers, const QString &text);
 
+    void updateInputMethod(Qt::InputMethodQueries);
+
 private:
     /// The offsets are in UTF-16 units, both in Flutter and in Qt
     struct State
@@ -67,7 +69,6 @@ private:
     void setEditingState(const QJsonObject &);
     void setClient(int id);
     void resetInputMethod();
-    void updateInputMethod(Qt::InputMethodQueries);
     void insertText(const QString &);
     void setState(const State &);
     void sendState(const State &old);

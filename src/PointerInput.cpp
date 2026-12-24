@@ -12,6 +12,7 @@
 #include "PointerInput.h"
 #include "Embedder.h"
 #include "FlutterWindow.h"
+#include "PlatformViews.h"
 
 #include <flutter/method_channel.h>
 #include <flutter/standard_method_codec.h>
@@ -110,6 +111,9 @@ void PointerInput::setCursor(const std::string &kind)
     // Flutter doesn't say which view it's for. Only the one with the mouse shows it, and it's sent again on enter.
     for (FlutterWindow *window : std::as_const(m_embedder.m_windows))
         window->setViewCursor(cursorShape(kind));
+
+    // Possibly because something else is now under the mouse
+    m_embedder.m_platformViews->updateHover();
 }
 
 void PointerInput::handleMouseEvent(const FlutterWindow &window, const QMouseEvent &ev)
@@ -149,11 +153,22 @@ void PointerInput::handleMouseEvent(const FlutterWindow &window, const QMouseEve
             m_lastPresses.removeFirst();
     }
 
-    if (!isDown && m_mouse->left)
+    if (isDown)
+        return;
+
+    if (m_mouse->left)
         removeMouse();
+    else
+        m_embedder.m_platformViews->mouseMoved(window, ev.position());
 }
 
 void PointerInput::handleWheelEvent(const FlutterWindow &window, const QWheelEvent &ev)
+{
+    if (!m_embedder.m_platformViews->handleWheelEvent(window, ev))
+        sendWheelEvent(window, ev);
+}
+
+void PointerInput::sendWheelEvent(const FlutterWindow &window, const QWheelEvent &ev)
 {
     // Only trackpads have phases, and not on X11, where they scroll like a wheel
     switch (ev.phase()) {
@@ -223,6 +238,8 @@ void PointerInput::handleGestureEvent(const FlutterWindow &window, const QNative
 void PointerInput::handleEnter(const FlutterWindow &window, QPointF pos)
 {
     addMouse(window, pos);
+    if (!m_mouse->down)
+        m_embedder.m_platformViews->mouseMoved(window, pos);
 }
 
 void PointerInput::handleLeave(const FlutterWindow &window)
@@ -252,6 +269,16 @@ void PointerInput::cancelMouse(const FlutterWindow &window)
         removeMouse();
 }
 
+bool PointerInput::isPressed() const
+{
+    return m_mouse && m_mouse->down;
+}
+
+bool PointerInput::isPanning() const
+{
+    return m_panZoom.has_value();
+}
+
 Qt::MouseButton PointerInput::buttonPressedAt(int64_t time) const
 {
     const auto it = std::find_if(m_lastPresses.crbegin(), m_lastPresses.crend(), [time](Press press) { return press.time == time; });
@@ -274,6 +301,7 @@ void PointerInput::removeMouse()
 {
     send(mouseEvent(kRemove));
     m_mouse.reset();
+    m_embedder.m_platformViews->mouseLeft();
 }
 
 void PointerInput::startPanZoom(const FlutterWindow &window, QPointF pos)

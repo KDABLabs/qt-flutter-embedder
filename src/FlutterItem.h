@@ -65,7 +65,7 @@ private:
     qreal pixelRatio() const override;
     bool isShown() const override;
     bool isFocused() const override;
-    void setViewCursor(Qt::CursorShape) override;
+    void setViewCursor(const QCursor &) override;
     void returnKey(QKeyEvent &) override;
     void viewTaken() override;
 

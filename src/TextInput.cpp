@@ -12,6 +12,7 @@
 #include "TextInput.h"
 #include "Embedder.h"
 #include "FlutterWindow.h"
+#include "PlatformViews.h"
 
 #include "binary_messenger_impl.h"
 
@@ -94,12 +95,16 @@ bool TextInput::isResetting() const
 bool TextInput::handleMethod(const QString &method, const QJsonValue &args)
 {
     if (method == "TextInput.setClient") {
+        m_embedder.m_platformViews->setFocusedView(-1); // It wasn't cleared if there was a hot restart
         setClient(args[0].toInt());
         configure(args[1].toObject());
     } else if (method == "TextInput.updateConfig") {
         configure(args.toObject());
     } else if (method == "TextInput.clearClient") {
         setClient(0);
+    } else if (method == "TextInput.setPlatformViewClient") {
+        setClient(0);
+        m_embedder.m_platformViews->setFocusedView(args["platformViewId"].toInteger(-1));
     } else if (method == "TextInput.setEditingState") {
         setEditingState(args.toObject());
     } else if (method == "TextInput.show") {

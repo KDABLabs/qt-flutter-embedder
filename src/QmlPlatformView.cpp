@@ -17,6 +17,8 @@
 
 #include <QCoreApplication>
 #include <QGuiApplication>
+#include <QInputMethod>
+#include <QInputMethodQueryEvent>
 #include <QLineF>
 #include <QMouseEvent>
 #include <QPointingDevice>
@@ -33,6 +35,9 @@
 
 #include <private/qeventpoint_p.h>
 #include <private/qpointingdevice_p.h>
+#include <private/qquickitem_p.h>
+#include <private/qquickrendercontrol_p.h>
+#include <private/qquickwindow_p.h>
 #include <rhi/qrhi.h>
 
 #include <algorithm>
@@ -80,6 +85,36 @@ static QVariant toVariant(const flutter::EncodableValue &value)
                       static_cast<const flutter::EncodableValue::super &>(value));
 }
 
+namespace {
+/// Focus and shortcuts only work in windows with the focus, and ours is never shown
+class RenderControlPrivate : public QQuickRenderControlPrivate
+{
+public:
+    using QQuickRenderControlPrivate::QQuickRenderControlPrivate;
+
+    bool isRenderWindow(const QWindow *window) override
+    {
+        return hasFocus && window == QGuiApplication::focusWindow();
+    }
+
+    bool hasFocus = false;
+};
+
+class RenderControl : public QQuickRenderControl
+{
+public:
+    RenderControl()
+        : QQuickRenderControl(*new RenderControlPrivate(this), nullptr)
+    {
+    }
+
+    void setHasFocus(bool hasFocus)
+    {
+        static_cast<RenderControlPrivate *>(QQuickRenderControlPrivate::get(this))->hasFocus = hasFocus;
+    }
+};
+}
+
 /// Renders a QML scene to textures
 class QmlPlatformView::Scene : public QObject
 {
@@ -98,6 +133,12 @@ public:
         m_window.setColor(Qt::transparent);
         connect(&m_control, &QQuickRenderControl::sceneChanged, this, &Scene::scheduleRender);
         connect(&m_control, &QQuickRenderControl::renderRequested, this, &Scene::scheduleRender);
+
+        m_window.installEventFilter(this);
+        connect(&m_window, &QQuickWindow::activeFocusItemChanged, this, [this] {
+            if (m_window.activeFocusItem())
+                QGuiApplication::inputMethod()->update(Qt::ImQueryAll);
+        });
 
         m_texture->setFrameShownCallback([this] {
             QMetaObject::invokeMethod(this, [this] {
@@ -147,9 +188,65 @@ public:
         render();
     }
 
+    void setView(QmlPlatformView *view)
+    {
+        m_view = view;
+    }
+
+    QCursor cursor() const
+    {
+        return m_window.cursor();
+    }
+
+    void requestFocusIfNeeded()
+    {
+        if (m_view && m_view->focusRequested && m_window.contentItem()->scopedFocusItem())
+            m_view->focusRequested();
+    }
+
+    void handleEvent(QEvent &ev)
+    {
+        switch (ev.type()) {
+        case QEvent::MouseMove:
+            if (!m_isPressed) {
+                const auto &mouse = static_cast<QMouseEvent &>(ev);
+                QMouseEvent move(QEvent::MouseMove, mouse.position(), mouse.position(), Qt::NoButton, Qt::NoButton, mouse.modifiers(), &m_mouse);
+                QCoreApplication::sendEvent(&m_window, &move);
+            }
+            break;
+        case QEvent::FocusIn:
+            m_control.setHasFocus(true);
+            if (!m_window.contentItem()->scopedFocusItem())
+                QQuickWindowPrivate::get(&m_window)->setFocusToTarget(QWindowPrivate::FocusTarget::First, Qt::TabFocusReason);
+            QCoreApplication::sendEvent(&m_window, &ev);
+            break;
+        case QEvent::FocusOut:
+            QCoreApplication::sendEvent(&m_window, &ev);
+            m_control.setHasFocus(false);
+            break;
+        case QEvent::KeyPress:
+            handleKeyPress(static_cast<QKeyEvent &>(ev));
+            break;
+        case QEvent::InputMethodQuery:
+            handleInputMethodQuery(static_cast<QInputMethodQueryEvent &>(ev));
+            break;
+        default:
+            QCoreApplication::sendEvent(&m_window, &ev);
+            break;
+        }
+    }
+
+    bool eventFilter(QObject *watched, QEvent *ev) override
+    {
+        if (ev->type() == QEvent::CursorChange && m_view && m_view->cursorChanged)
+            m_view->cursorChanged();
+        return QObject::eventFilter(watched, ev);
+    }
+
     void handleMouse(const PlatformViewInput &input)
     {
         const auto &point = input.points.first();
+        m_isPressed = !input.isCanceled && point.state != QEventPoint::State::Released;
         if (input.isCanceled) {
             QMouseEvent ev(QEvent::MouseMove, point.pos, point.pos, Qt::NoButton, Qt::NoButton, {}, &m_mouse);
             ungrab(ev, ev.point(0));
@@ -242,6 +339,36 @@ private:
     {
         ev.setExclusiveGrabber(point, nullptr);
         ev.clearPassiveGrabbers(point);
+    }
+
+    void handleKeyPress(QKeyEvent &ev)
+    {
+        QQuickItem *item = m_window.activeFocusItem();
+        const bool isBacktab = ev.key() == Qt::Key_Backtab || (ev.key() == Qt::Key_Tab && ev.modifiers() & Qt::ShiftModifier);
+        const bool isTab = isBacktab || ev.key() == Qt::Key_Tab;
+        const bool isLast = item && isTab && !QQuickItemPrivate::nextPrevItemInTabFocusChain(item, !isBacktab, false);
+        const QQuickItem *first = isLast ? QQuickItemPrivate::nextPrevItemInTabFocusChain(item, !isBacktab, true) : nullptr;
+
+        QCoreApplication::sendEvent(&m_window, &ev);
+
+        // QtQuick starts over in windows, but this one is followed by Flutter's widgets
+        if (isLast && first != item && m_window.activeFocusItem() == first)
+            ev.ignore();
+    }
+
+    void handleInputMethodQuery(QInputMethodQueryEvent &ev)
+    {
+        const QQuickItem *item = m_window.activeFocusItem();
+        if (!item) {
+            ev.setValue(Qt::ImEnabled, false);
+            return;
+        }
+
+        QCoreApplication::sendEvent(&m_window, &ev);
+        for (const auto query : { Qt::ImCursorRectangle, Qt::ImAnchorRectangle, Qt::ImInputItemClipRectangle }) {
+            if (const QVariant value = ev.value(query); ev.queries() & query && value.isValid())
+                ev.setValue(query, item->mapRectToScene(value.toRectF()));
+        }
     }
 
     void sendMouse(QEvent::Type type, const PlatformViewInput &input)
@@ -337,7 +464,7 @@ private:
     }
 
     // The buffers must be destroyed before the control, which has the GL context
-    QQuickRenderControl m_control;
+    RenderControl m_control;
     QQuickWindow m_window;
     std::vector<std::unique_ptr<Buffer>> m_buffers;
     std::unique_ptr<ExternalTexture> m_texture;
@@ -347,6 +474,8 @@ private:
     QPointingDevice m_mouse;
     QPointingDevice m_touchScreen;
     std::optional<PlatformViewInput> m_lastPress;
+    QmlPlatformView *m_view = nullptr;
+    bool m_isPressed = false;
     int m_usedBuffers = 0;
     bool m_released = false;
     bool m_needsRender = false;
@@ -397,10 +526,12 @@ std::unique_ptr<PlatformView> QmlPlatformView::create(Embedder &embedder, const 
 QmlPlatformView::QmlPlatformView(Scene *scene)
     : m_scene(scene)
 {
+    m_scene->setView(this);
 }
 
 QmlPlatformView::~QmlPlatformView()
 {
+    m_scene->setView(nullptr);
     m_scene->release();
 }
 
@@ -420,4 +551,20 @@ void QmlPlatformView::handleInput(const PlatformViewInput &input)
         m_scene->handleTouch(input);
     else
         m_scene->handleMouse(input);
+
+    const bool isPress = std::any_of(input.points.cbegin(), input.points.cend(), [](const auto &point) {
+        return point.state == QEventPoint::State::Pressed;
+    });
+    if (isPress)
+        m_scene->requestFocusIfNeeded();
+}
+
+void QmlPlatformView::handleEvent(QEvent &ev)
+{
+    m_scene->handleEvent(ev);
+}
+
+QCursor QmlPlatformView::cursor() const
+{
+    return m_scene->cursor();
 }

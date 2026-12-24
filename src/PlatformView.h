@@ -12,6 +12,8 @@
 #pragma once
 
 #include <QByteArray>
+#include <QCursor>
+#include <QEvent>
 #include <QEventPoint>
 #include <QList>
 #include <QPointF>
@@ -63,6 +65,23 @@ public:
     virtual void resize(QSizeF, qreal pixelRatio) = 0;
 
     virtual void handleInput(const PlatformViewInput &) = 0;
+
+    /// Handles hover (a QMouseEvent without buttons), wheel, leave, focus, key and input method events.
+    /// The positions are in its logical coordinates. Flutter gets the wheel and key events that aren't accepted.
+    virtual void handleEvent(QEvent &ev)
+    {
+        ev.ignore();
+    }
+
+    /// The cursor to show while the mouse is over the view
+    virtual QCursor cursor() const
+    {
+        return {};
+    }
+
+    // For the view to call. Both are set after it's created.
+    std::function<void()> cursorChanged;
+    std::function<void()> focusRequested;
 
 private:
     Q_DISABLE_COPY_MOVE(PlatformView)
