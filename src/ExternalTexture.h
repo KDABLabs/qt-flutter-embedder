@@ -48,6 +48,10 @@ public:
     /// Don't change the texture until released is called, which can happen in any thread.
     void setTexture(GLuint texture, QSize, std::function<void()> released = {});
 
+    /// Called when Flutter starts using a frame, usually from the raster thread. Rendering the next one
+    /// only then avoids frames that are never shown. Set it before the first frame.
+    void setFrameShownCallback(std::function<void()>);
+
 private:
     Q_DISABLE_COPY_MOVE(ExternalTexture)
     struct State;

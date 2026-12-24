@@ -10,6 +10,9 @@ const _channel = MethodChannel('qtembedder.kdab.com/buttonTest');
 // Shown on the right if set
 final _textureId = ValueNotifier<int?>(null);
 
+// Shown in a list at the top left if set: type, width, height and params
+final _platformView = ValueNotifier<Map<String, Object?>?>(null);
+
 void main() => runWidget(const ButtonApp());
 
 class ButtonApp extends StatefulWidget {
@@ -53,8 +56,15 @@ class _ButtonAppState extends State<ButtonApp> with WidgetsBindingObserver {
       return 'null';
     }
 
+    if (call.method == 'showPlatformView') {
+      final [_, view as String] = call.arguments as List<Object?>;
+      _platformView.value = jsonDecode(view) as Map<String, Object?>?;
+      return 'null';
+    }
+
     final channel = switch (call.method) {
       'flutter/platform' => SystemChannels.platform,
+      'flutter/platform_views' => SystemChannels.platform_views,
       _ => SystemChannels.mouseCursor,
     };
     final [method as String, args as String] = call.arguments as List<Object?>;
@@ -206,6 +216,8 @@ class _ButtonPageState extends State<ButtonPage> {
                 ),
               ),
               const Align(alignment: Alignment.centerLeft, child: RedImage()),
+              const Align(
+                  alignment: Alignment.topLeft, child: PlatformViewList()),
               Align(
                 alignment: Alignment.centerRight,
                 child: SizedBox(
@@ -232,6 +244,49 @@ class _ButtonPageState extends State<ButtonPage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class PlatformViewList extends StatelessWidget {
+  const PlatformViewList({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder(
+      valueListenable: _platformView,
+      builder: (_, view, __) => view == null
+          ? const SizedBox()
+          : SizedBox(
+              width: 300,
+              height: 300,
+              child: NotificationListener<ScrollUpdateNotification>(
+                onNotification: (notification) {
+                  _channel.invokeMethod<void>(
+                      'scrollOffset', notification.metrics.pixels);
+                  return true;
+                },
+                child: ListView(
+                  children: [
+                    Align(
+                      alignment: Alignment.topLeft,
+                      child: SizedBox(
+                        width: (view['width'] as num).toDouble(),
+                        height: (view['height'] as num).toDouble(),
+                        child: AndroidView(
+                          viewType: view['type'] as String,
+                          creationParams: view['params'],
+                          creationParamsCodec: const StandardMessageCodec(),
+                          onPlatformViewCreated: (id) => _channel
+                              .invokeMethod<void>('platformViewCreated', id),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 2000),
+                  ],
+                ),
+              ),
+            ),
     );
   }
 }

@@ -72,7 +72,7 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | API-001 | Platform channels, Dart calling C++ | done | - | `tests/tst_buttonclick.cpp` |
 | API-002 | Platform channels, C++ calling Dart | partial | Sending is implemented, needs verifying and documenting | - |
 | API-003 | Plugin registration | todo | - | - |
-| API-004 | Platform views | todo | - | - |
+| API-004 | Platform views (`flutter/platform_views`) | partial | `QmlPlatformView` shows QML in Flutter's `AndroidView`, through a texture. `Embedder::registerViewType()` is for other content. Missing: hover, wheel, keyboard, cursor and layout direction. Uses the scale of the main window in all views. No hybrid composition | `tests/tst_platformview.cpp` |
 | API-005 | QWidget integration | done | `FlutterWidget`. Tab only leaves Flutter in routes using `TraversalEdgeBehavior.leaveFlutterView`. Flutter can't take the focus from other widgets, call `setFocus()` on the `FlutterWidget` for that. Only tested on X11 | `tests/tst_widget.cpp` |
 | API-006 | QtQuick integration | partial | `FlutterItem`, needs OpenGL. Costs one texture copy per frame. Missing: pinch and rotate gestures, touch other than as a mouse, drag and drop. Only tested on X11 | `tests/tst_quick.cpp` |
 | API-007 | Install rules and a public CMake target | todo | - | - |

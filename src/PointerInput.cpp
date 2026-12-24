@@ -22,6 +22,8 @@
 #include <QWheelEvent>
 #include <QtMath>
 
+#include <algorithm>
+
 using namespace KDAB;
 
 static constexpr int32_t s_mouseDevice = 0;
@@ -141,6 +143,12 @@ void PointerInput::handleMouseEvent(const FlutterWindow &window, const QMouseEve
     event.buttons = isDown ? ev.buttons().toInt() : 0;
     send(event);
 
+    if (event.phase == kDown) {
+        m_lastPresses << Press { int64_t(event.timestamp / 1000), ev.button() };
+        if (m_lastPresses.size() > 10)
+            m_lastPresses.removeFirst();
+    }
+
     if (!isDown && m_mouse->left)
         removeMouse();
 }
@@ -242,6 +250,12 @@ void PointerInput::cancelMouse(const FlutterWindow &window)
     send(mouseEvent(kCancel));
     if (m_mouse->left)
         removeMouse();
+}
+
+Qt::MouseButton PointerInput::buttonPressedAt(int64_t time) const
+{
+    const auto it = std::find_if(m_lastPresses.crbegin(), m_lastPresses.crend(), [time](Press press) { return press.time == time; });
+    return it == m_lastPresses.crend() ? Qt::LeftButton : it->button;
 }
 
 void PointerInput::addMouse(const FlutterWindow &window, QPointF pos)

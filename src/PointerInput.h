@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include <QList>
 #include <QPointF>
 
 #include <embedder.h>
@@ -42,6 +43,10 @@ public:
     void handleLeave(const FlutterWindow &);
     /// The press was taken over by something else, so it isn't a click
     void cancelMouse(const FlutterWindow &);
+
+    /// Returns the button that was pressed at the given time, in milliseconds since the engine's epoch.
+    /// Platform views only get the time, and possibly after other events, as gestures are disambiguated first.
+    Qt::MouseButton buttonPressedAt(int64_t time) const;
 
 private:
     /// Adds the pointer to the window's view, unless it's already there
@@ -78,5 +83,12 @@ private:
     Embedder &m_embedder;
     std::optional<Mouse> m_mouse;
     std::optional<PanZoom> m_panZoom;
+
+    struct Press
+    {
+        int64_t time;
+        Qt::MouseButton button;
+    };
+    QList<Press> m_lastPresses;
 };
 }

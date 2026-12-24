@@ -47,6 +47,8 @@ struct ExternalTexture::State
     QMutex mutex;
     QImage newImage; // Not uploaded yet
     std::shared_ptr<SharedTexture> sharedTexture;
+    bool isNewFrame = false;
+    std::function<void()> frameShown;
 
     UploadedTexture uploadedTexture; // Only for the raster thread
 };
@@ -55,10 +57,13 @@ bool ExternalTexture::State::provide(FlutterOpenGLTexture &texture)
 {
     QImage image;
     std::shared_ptr<SharedTexture> shared;
+    std::function<void()> frameShown;
     {
         const QMutexLocker locker(&mutex);
         image = std::exchange(newImage, {});
         shared = sharedTexture;
+        if (std::exchange(isNewFrame, false))
+            frameShown = this->frameShown;
         if (shared) {
             if (GLsync fence = std::exchange(shared->fence, nullptr)) {
                 auto gl = QOpenGLContext::currentContext()->extraFunctions();
@@ -67,6 +72,9 @@ bool ExternalTexture::State::provide(FlutterOpenGLTexture &texture)
             }
         }
     }
+
+    if (frameShown)
+        frameShown();
 
     if (shared) {
         texture.target = GL_TEXTURE_2D;
@@ -105,6 +113,12 @@ int64_t ExternalTexture::id() const
     return m_id;
 }
 
+void ExternalTexture::setFrameShownCallback(std::function<void()> callback)
+{
+    const QMutexLocker locker(&m_state->mutex);
+    m_state->frameShown = std::move(callback);
+}
+
 void ExternalTexture::setImage(const QImage &image)
 {
     if (image.isNull())
@@ -120,6 +134,7 @@ void ExternalTexture::setImage(const QImage &image)
     {
         const QMutexLocker locker(&m_state->mutex);
         m_state->newImage = std::move(converted);
+        m_state->isNewFrame = true;
         previous = std::exchange(m_state->sharedTexture, nullptr);
     }
     m_registry->markFrameAvailable(m_id);
@@ -146,6 +161,7 @@ void ExternalTexture::setTexture(GLuint texture, QSize size, std::function<void(
         const QMutexLocker locker(&m_state->mutex);
         m_state->newImage = {};
         std::swap(m_state->sharedTexture, shared);
+        m_state->isNewFrame = true;
     }
 
     // Never shown

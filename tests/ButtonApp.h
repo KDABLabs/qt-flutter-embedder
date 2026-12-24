@@ -24,6 +24,7 @@
 #include <QInputMethodQueryEvent>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QJsonObject>
 #include <QJsonValue>
 #include <QSet>
 #include <QTest>
@@ -172,6 +173,8 @@ public:
                 m_lastPointerDown = std::chrono::microseconds(arg);
             else if (call.method_name() == "buttons")
                 m_buttons << int(arg);
+            else if (call.method_name() == "platformViewCreated")
+                m_platformViews << arg;
             result->Success();
         });
 
@@ -224,6 +227,24 @@ public:
     void showTexture(int64_t id)
     {
         invokeAndWait("showTexture", {}, qint64(id));
+    }
+
+    /// Shows a platform view in a list at the top left, in all views
+    void showPlatformView(const QString &type, QSize size, const QJsonObject &params = {})
+    {
+        invokeAndWait("showPlatformView", {},
+                      QJsonObject { { "type", type }, { "width", size.width() }, { "height", size.height() }, { "params", params } });
+    }
+
+    void hidePlatformView()
+    {
+        invokeAndWait("showPlatformView", {}, QJsonValue::Null);
+    }
+
+    /// The ids of the platform views that were created successfully
+    QList<int64_t> platformViews() const
+    {
+        return m_platformViews;
     }
 
     /// The focus events the framework dispatched, as "<view> <state> <direction>"
@@ -398,6 +419,7 @@ private:
     QList<Pointer> m_pointers;
     double m_scrollOffset = 0;
     QStringList m_viewFocus;
+    QList<int64_t> m_platformViews;
     QStringList m_lifecycle;
     int m_exitRequests = 0;
     bool m_allowExit = true;

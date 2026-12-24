@@ -16,6 +16,7 @@ Can be used to launch a 100% flutter app or to integrate flutter into an existin
 - QWidget
 - QtQuick
 - External textures
+- Platform views (QML inside Flutter; clicks and touch, but no hover, wheel or keyboard yet)
 - Platform Channels (Dart calling C++)
 
 ## To-do
@@ -85,6 +86,26 @@ Texture(textureId: id) // texture.id(), sent through a platform channel
 ```
 
 It only shows pixels: there's no input, and Flutter stretches the texture to the size of the widget.
+
+## Showing QML inside Flutter
+
+```cpp
+QmlPlatformView::registerType(embedder, "my-chart", QUrl("qrc:/Chart.qml"));
+```
+
+```dart
+AndroidView(
+  viewType: 'my-chart',
+  creationParams: {'title': 'Sales'}, // Sets the properties of Chart.qml's root
+  creationParamsCodec: const StandardMessageCodec(),
+)
+```
+
+Despite its name, `AndroidView` works on any platform with this embedder, as its messages are the ones we implement. Link to `qtembedder_quick`, and call `QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL)` if that isn't the default.
+
+It's part of Flutter's scene, so it can be scrolled, clipped or covered by other widgets. In a scrollable, add `gestureRecognizers` to choose which gestures go to the QML instead.
+
+For content that isn't QML, implement `PlatformView` and use `Embedder::registerViewType()`.
 
 ## Troubleshooting
 

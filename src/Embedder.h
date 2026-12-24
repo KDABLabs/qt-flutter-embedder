@@ -20,6 +20,7 @@
 
 #include <embedder.h>
 #include "3rdparty/flutter/glfw_shell.h"
+#include "PlatformView.h"
 
 class QOpenGLContext;
 class QSurfaceFormat;
@@ -47,6 +48,7 @@ namespace KDAB {
 class FlutterWindow;
 class OffscreenTarget;
 class PlatformChannel;
+class PlatformViews;
 class PointerInput;
 class QuitHandler;
 class TextInput;
@@ -117,8 +119,13 @@ public:
 
     std::shared_ptr<TextureRegistry> textureRegistry() const;
 
+    /// Makes a view available to Flutter's AndroidView widget, which works on all platforms with this embedder.
+    /// For QML use QmlPlatformView::registerType().
+    void registerViewType(const std::string &viewType, PlatformViewFactory);
+
 private:
     friend class FlutterWindow;
+    friend class PlatformViews;
     friend class PointerInput;
     friend class QuitHandler;
 
@@ -156,6 +163,7 @@ private:
     std::unique_ptr<TextInput> m_textInput;
     std::unique_ptr<PointerInput> m_pointerInput;
     std::unique_ptr<PlatformChannel> m_platformChannel;
+    std::unique_ptr<PlatformViews> m_platformViews;
     QByteArray m_lifecycleState;
     QList<std::function<void(bool)>> m_exitCallbacks;
     bool m_closeConfirmed = false;

@@ -13,6 +13,7 @@
 #include "FlutterWindow.h"
 #include "OffscreenTarget.h"
 #include "PlatformChannel.h"
+#include "PlatformViews.h"
 #include "PointerInput.h"
 #include "QuitHandler.h"
 #include "TextInput.h"
@@ -80,6 +81,7 @@ Embedder::Embedder(Features features)
     m_textInput = std::make_unique<TextInput>(*this);
     m_pointerInput = std::make_unique<PointerInput>(*this);
     m_platformChannel = std::make_unique<PlatformChannel>(*this);
+    m_platformViews = std::make_unique<PlatformViews>(*this);
 
     QObject::connect(qGuiApp, &QGuiApplication::focusWindowChanged, &m_taskContext, [this] {
         updateLifecycleState();
@@ -698,6 +700,7 @@ void Embedder::shutdown()
     m_flutterEngine = nullptr;
     m_state.flutter_engine = nullptr;
     m_textureRegistry->setEngine(nullptr);
+    m_platformViews->clear();
 }
 
 /// It's one state for all windows
@@ -789,6 +792,11 @@ bool Embedder::isGLES() const
 std::shared_ptr<TextureRegistry> Embedder::textureRegistry() const
 {
     return m_textureRegistry;
+}
+
+void Embedder::registerViewType(const std::string &viewType, PlatformViewFactory factory)
+{
+    m_platformViews->registerType(viewType, std::move(factory));
 }
 
 flutter::TextureRegistrar *Embedder::textureRegistrar() const

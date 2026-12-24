@@ -87,7 +87,7 @@ target_include_directories(
          3rdparty/flutter/engine/src/flutter/..)
 
 add_library(qtembedder_core STATIC src/Embedder.cpp src/FlutterWindow.cpp src/FlutterWidget.cpp src/TextInput.cpp src/PointerInput.cpp src/QuitHandler.cpp
-                                   src/PlatformChannel.cpp src/OffscreenTarget.cpp
+                                   src/PlatformChannel.cpp src/PlatformViews.cpp src/OffscreenTarget.cpp
                                    src/TextureRegistry.cpp src/ExternalTexture.cpp
                                    src/3rdparty/flutter/glfw_shell.cpp
                                    src/3rdparty/flutter/key_mapping.cpp)
@@ -102,7 +102,7 @@ if(NOT APPLE)
 endif()
 
 # Separate, so that QWidget applications don't need QtQuick
-add_library(qtembedder_quick STATIC src/FlutterItem.cpp)
+add_library(qtembedder_quick STATIC src/FlutterItem.cpp src/QmlPlatformView.cpp)
 target_link_libraries(qtembedder_quick PUBLIC qtembedder_core Qt6::Quick)
 
 add_executable(qtembedder main.cpp)

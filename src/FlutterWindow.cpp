@@ -12,6 +12,7 @@
 #include "FlutterWindow.h"
 #include "Embedder.h"
 #include "OffscreenTarget.h"
+#include "PlatformViews.h"
 #include "PointerInput.h"
 #include "TextInput.h"
 #include "ViewHost.h"
@@ -302,6 +303,9 @@ void FlutterWindow::sendSizeMetrics(QSize sz)
         qWarning() << "FlutterWindow::resizeEvent: Failed to send window metrics event:" << result << "Engine:" << m_embedder.engine()
                    << "Event width:" << event.width << "height:" << event.height;
     }
+
+    if (m_id == 0)
+        m_embedder.m_platformViews->updatePixelRatio();
 }
 
 void FlutterWindow::keyPressEvent(QKeyEvent *ev)
