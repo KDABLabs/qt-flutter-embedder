@@ -16,6 +16,7 @@
 #include "PointerInput.h"
 #include "QuitHandler.h"
 #include "TextInput.h"
+#include "TextureRegistry.h"
 
 #include <QOpenGLContext>
 #include <QGuiApplication>
@@ -40,6 +41,7 @@
 // from flutter engine repo
 #include "binary_messenger_impl.h"
 #include "flutter_messenger.h"
+#include "texture_registrar_impl.h"
 
 Q_LOGGING_CATEGORY(qtembedder, "qtembedder", QtWarningMsg)
 
@@ -72,6 +74,9 @@ Embedder::Embedder(Features features)
         m_state.messenger.get());
 
     m_state.binaryMessenger = new flutter::BinaryMessengerImpl(m_state.messenger.get());
+    m_textureRegistry = std::make_shared<TextureRegistry>();
+    m_desktopTextureRegistrar = std::make_unique<FlutterDesktopTextureRegistrar>(m_textureRegistry);
+    m_textureRegistrar = std::make_unique<flutter::TextureRegistrarImpl>(m_desktopTextureRegistrar.get());
     m_textInput = std::make_unique<TextInput>(*this);
     m_pointerInput = std::make_unique<PointerInput>(*this);
     m_platformChannel = std::make_unique<PlatformChannel>(*this);
@@ -186,6 +191,12 @@ bool Embedder::runFlutter(int argc, char **argv, const std::string &project_path
         }
 
         return reinterpret_cast<void *>(currentContext->getProcAddress(name));
+    };
+
+    config.open_gl.gl_external_texture_frame_callback = [](void *userdata, int64_t id, size_t width, size_t height,
+                                                           FlutterOpenGLTexture *texture) {
+        *texture = {};
+        return reinterpret_cast<Embedder *>(userdata)->m_textureRegistry->provide(id, QSize(int(width), int(height)), *texture);
     };
 
     if (m_textureGlContext) {
@@ -410,6 +421,7 @@ bool Embedder::runFlutter(int argc, char **argv, const std::string &project_path
         return false;
     }
 
+    m_textureRegistry->setEngine(m_flutterEngine);
     updateLifecycleState();
     mainWindow().sendSizeMetrics(mainWindow().size());
     return true;
@@ -422,13 +434,11 @@ void Embedder::createGLContexts()
     m_glContext = new QOpenGLContext();
     m_glContext->setFormat(surfaceFormat());
     m_glContext->setObjectName("m_glContext");
-    if (isOffscreen()) {
-        // The one QtQuick shares with
-        auto shareContext = QOpenGLContext::globalShareContext();
-        if (!shareContext)
-            qFatal("Feature::Offscreen needs Qt::AA_ShareOpenGLContexts");
-        m_glContext->setShareContext(shareContext);
-    }
+    // For ExternalTexture::setTexture(). It's also the one QtQuick shares with.
+    auto shareContext = QOpenGLContext::globalShareContext();
+    if (!shareContext && isOffscreen())
+        qFatal("Feature::Offscreen needs Qt::AA_ShareOpenGLContexts");
+    m_glContext->setShareContext(shareContext);
     if (!m_glContext->create())
         qFatal("Could not create opengl context");
 
@@ -687,6 +697,7 @@ void Embedder::shutdown()
     FlutterEngineShutdown(m_flutterEngine);
     m_flutterEngine = nullptr;
     m_state.flutter_engine = nullptr;
+    m_textureRegistry->setEngine(nullptr);
 }
 
 /// It's one state for all windows
@@ -773,6 +784,16 @@ bool Embedder::isFocused() const
 bool Embedder::isGLES() const
 {
     return m_features & Feature::GLES;
+}
+
+std::shared_ptr<TextureRegistry> Embedder::textureRegistry() const
+{
+    return m_textureRegistry;
+}
+
+flutter::TextureRegistrar *Embedder::textureRegistrar() const
+{
+    return m_textureRegistrar.get();
 }
 
 flutter::BinaryMessenger *Embedder::binaryMessenger() const

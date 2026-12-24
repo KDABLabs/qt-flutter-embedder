@@ -7,6 +7,9 @@ import 'package:flutter/services.dart';
 
 const _channel = MethodChannel('qtembedder.kdab.com/buttonTest');
 
+// Shown on the right if set
+final _textureId = ValueNotifier<int?>(null);
+
 void main() => runWidget(const ButtonApp());
 
 class ButtonApp extends StatefulWidget {
@@ -41,6 +44,12 @@ class _ButtonAppState extends State<ButtonApp> with WidgetsBindingObserver {
               node.context?.findAncestorWidgetOfExactType<EditableText>() !=
               null)
           .requestFocus();
+      return 'null';
+    }
+
+    if (call.method == 'showTexture') {
+      final [_, id as String] = call.arguments as List<Object?>;
+      _textureId.value = jsonDecode(id) as int?;
       return 'null';
     }
 
@@ -197,6 +206,18 @@ class _ButtonPageState extends State<ButtonPage> {
                 ),
               ),
               const Align(alignment: Alignment.centerLeft, child: RedImage()),
+              Align(
+                alignment: Alignment.centerRight,
+                child: SizedBox(
+                  width: 64,
+                  height: 64,
+                  child: ValueListenableBuilder(
+                    valueListenable: _textureId,
+                    builder: (_, id, __) =>
+                        id == null ? const SizedBox() : Texture(textureId: id),
+                  ),
+                ),
+              ),
               Center(
                 child: SizedBox(
                   width: 200,
