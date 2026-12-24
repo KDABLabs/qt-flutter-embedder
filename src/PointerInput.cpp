@@ -107,7 +107,7 @@ void PointerInput::setCursor(const std::string &kind)
 {
     // Flutter doesn't say which view it's for. Only the one with the mouse shows it, and it's sent again on enter.
     for (FlutterWindow *window : std::as_const(m_embedder.m_windows))
-        window->setCursor(cursorShape(kind));
+        window->setViewCursor(cursorShape(kind));
 }
 
 void PointerInput::handleMouseEvent(const FlutterWindow &window, const QMouseEvent &ev)
@@ -120,7 +120,7 @@ void PointerInput::handleMouseEvent(const FlutterWindow &window, const QMouseEve
         return;
 
     addMouse(window, ev.position());
-    m_mouse->pos = ev.position() * window.devicePixelRatio();
+    m_mouse->pos = ev.position() * window.viewPixelRatio();
 
     const bool wasDown = m_mouse->down;
     const bool isDown = ev.buttons() != Qt::NoButton && (wasDown || isPress);
@@ -159,7 +159,7 @@ void PointerInput::handleWheelEvent(const FlutterWindow &window, const QWheelEve
         if (delta.isNull())
             return;
         startPanZoom(window, ev.position());
-        m_panZoom->pan += delta * window.devicePixelRatio();
+        m_panZoom->pan += delta * window.viewPixelRatio();
         updatePanZoom();
         return;
     }
@@ -169,12 +169,12 @@ void PointerInput::handleWheelEvent(const FlutterWindow &window, const QWheelEve
         return;
     }
 
-    const QPointF delta = wheelPixels(ev) * window.devicePixelRatio();
+    const QPointF delta = wheelPixels(ev) * window.viewPixelRatio();
     if (delta.isNull())
         return;
 
     addMouse(window, ev.position());
-    m_mouse->pos = ev.position() * window.devicePixelRatio();
+    m_mouse->pos = ev.position() * window.viewPixelRatio();
 
     // Flutter's deltas are how much to advance the scroll offset, so have the opposite sign
     FlutterPointerEvent event = mouseEvent(m_mouse->down ? kMove : kHover);
@@ -203,7 +203,7 @@ void PointerInput::handleGestureEvent(const FlutterWindow &window, const QNative
         break;
     case Qt::PanNativeGesture:
         startPanZoom(window, ev.position());
-        m_panZoom->pan += ev.delta() * window.devicePixelRatio();
+        m_panZoom->pan += ev.delta() * window.viewPixelRatio();
         break;
     default:
         return;
@@ -233,6 +233,17 @@ void PointerInput::handleLeave(const FlutterWindow &window)
         removeMouse();
 }
 
+void PointerInput::cancelMouse(const FlutterWindow &window)
+{
+    if (!m_mouse || m_mouse->view != window.id() || !m_mouse->down)
+        return;
+
+    m_mouse->down = false;
+    send(mouseEvent(kCancel));
+    if (m_mouse->left)
+        removeMouse();
+}
+
 void PointerInput::addMouse(const FlutterWindow &window, QPointF pos)
 {
     if (m_mouse && m_mouse->view == window.id()) {
@@ -241,7 +252,7 @@ void PointerInput::addMouse(const FlutterWindow &window, QPointF pos)
     }
 
     // If it's still in another view, the engine removes it from there
-    m_mouse = Mouse { .view = window.id(), .pos = pos * window.devicePixelRatio() };
+    m_mouse = Mouse { .view = window.id(), .pos = pos * window.viewPixelRatio() };
     send(mouseEvent(kAdd));
 }
 
@@ -257,7 +268,7 @@ void PointerInput::startPanZoom(const FlutterWindow &window, QPointF pos)
         return;
 
     endPanZoom();
-    m_panZoom = PanZoom { .view = window.id(), .pos = pos * window.devicePixelRatio() };
+    m_panZoom = PanZoom { .view = window.id(), .pos = pos * window.viewPixelRatio() };
     send(panZoomEvent(kAdd));
     send(panZoomEvent(kPanZoomStart));
 }

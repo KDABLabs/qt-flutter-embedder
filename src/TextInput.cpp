@@ -185,7 +185,7 @@ void TextInput::setEditingState(const QJsonObject &json)
 /// Makes the input method forget its preedit
 void TextInput::resetInputMethod()
 {
-    if (!qobject_cast<FlutterWindow *>(QGuiApplication::focusObject()))
+    if (!m_embedder.isFocused())
         return;
 
     m_resetting = true;
@@ -195,7 +195,7 @@ void TextInput::resetInputMethod()
 
 void TextInput::updateInputMethod(Qt::InputMethodQueries queries)
 {
-    if (qobject_cast<FlutterWindow *>(QGuiApplication::focusObject()))
+    if (m_embedder.isFocused())
         QGuiApplication::inputMethod()->update(queries);
 }
 

@@ -40,6 +40,8 @@ public:
     void handleGestureEvent(const FlutterWindow &, const QNativeGestureEvent &);
     void handleEnter(const FlutterWindow &, QPointF pos);
     void handleLeave(const FlutterWindow &);
+    /// The press was taken over by something else, so it isn't a click
+    void cancelMouse(const FlutterWindow &);
 
 private:
     /// Adds the pointer to the window's view, unless it's already there

@@ -26,6 +26,8 @@ class QOpenGLContext;
 
 namespace KDAB {
 class Embedder;
+class OffscreenTarget;
+class ViewHost;
 class FlutterWindow : public QWindow
 {
     Q_OBJECT
@@ -44,8 +46,18 @@ public:
     /// Uses an offscreen surface while the window doesn't have one.
     bool makeCurrent();
 
-    /// Does nothing while the window doesn't have a surface
+    /// Does nothing while the window doesn't have a surface.
+    /// Called from the raster thread.
     void swapBuffers();
+
+    /// Where the view is rendered with Feature::Offscreen, nullptr otherwise
+    OffscreenTarget *offscreenTarget() const;
+
+    /// These are the host's if the view is offscreen
+    qreal viewPixelRatio() const;
+    bool isViewShown() const;
+    bool isViewFocused() const;
+    void setViewCursor(Qt::CursorShape);
 
 Q_SIGNALS:
     /// Tab or backtab was pressed in the last or first Flutter widget. Only happens in routes using
@@ -55,6 +67,9 @@ Q_SIGNALS:
     /// Flutter wants the focus, but the window is embedded and the focus is outside Flutter.
     /// Activate the window to accept it.
     void focusRequested();
+
+    /// There's a new frame in offscreenTarget()
+    void frameReady();
 
 protected:
     bool event(QEvent *ev) override;
@@ -86,12 +101,21 @@ protected:
 private:
     friend class Embedder;
     friend class FlutterWidget;
+    friend class FlutterItem;
 
     /// Takes the window back from its container, which would otherwise delete it
     void detach();
-    /// Called when its FlutterWidget is destroyed
+    /// Called when its FlutterWidget or FlutterItem is destroyed
     void release();
     void setNextFocusReason(Qt::FocusReason);
+
+    // For the host
+    void setHost(ViewHost *);
+    void setHostSize(QSize);
+    void hostStateChanged();
+    void cancelMouse();
+    void refuseFocus();
+    bool hasSameEmbedder(const FlutterWindow &) const;
 
     void sendSizeMetrics(QSize);
     void sendViewFocus(FlutterViewFocusState, FlutterViewFocusDirection = kUndefined);
@@ -122,6 +146,8 @@ private:
     void returnKey(const PendingInput &);
     Embedder &m_embedder;
     const FlutterViewId m_id;
+    std::unique_ptr<OffscreenTarget> m_offscreenTarget;
+    ViewHost *m_host = nullptr;
     bool m_closed = false;
     QMutex m_surfaceMutex; // The raster thread can be using the surface when Qt destroys it
     bool m_hasSurface = false;

@@ -15,7 +15,7 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | WIN-005 | Closing the last window shuts down the engine | done | The app can veto it, see DESK-001 | `tests/tst_closewindow.cpp`, `tests/tst_platform.cpp` |
 | WIN-006 | HiDPI | done | - | `tests/tst_buttonclick.cpp` |
 | WIN-007 | Metrics update when only the device pixel ratio changes | done | - | `tests/tst_buttonclick.cpp` |
-| WIN-008 | Window focus | done | - | `tests/tst_viewfocus.cpp`, `tests/tst_widget.cpp` |
+| WIN-008 | Window focus | done | - | `tests/tst_viewfocus.cpp`, `tests/tst_widget.cpp`, `tests/tst_quick.cpp` |
 
 ## Input
 
@@ -31,7 +31,7 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | INPUT-008 | Text input and IME (`flutter/textinput`) | done | Real input methods are INPUT-012 to INPUT-014 | `tests/tst_textinput.cpp` |
 | INPUT-009 | Double click | done | - | `tests/tst_buttonclick.cpp` |
 | INPUT-010 | Pointer timestamps use the engine clock | done | `FlutterEngineGetCurrentTime` | `tests/tst_buttonclick.cpp` |
-| INPUT-011 | Keys the app did not handle go back to Qt | done | They go to the parent window. Qt shortcuts come before Flutter, except for the editing ones in text fields | `tests/tst_widget.cpp` |
+| INPUT-011 | Keys the app did not handle go back to Qt | done | They go to the parent window. Qt shortcuts come before Flutter, except for the editing ones in text fields | `tests/tst_widget.cpp`, `tests/tst_quick.cpp` |
 | INPUT-012 | Chinese, Japanese and Korean input with IBus | todo | Only tested with simulated input method events. Check the candidate window position too | - |
 | INPUT-013 | Chinese, Japanese and Korean input with Fcitx 5 | todo | Needs its Qt plugin | - |
 | INPUT-014 | Keyboard and input methods on Wayland | todo | Only tested on X11 | - |
@@ -48,7 +48,7 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | RENDER-005 | Vsync | todo | `vsync_callback` | - |
 | RENDER-006 | Display info and refresh rate | todo | `FlutterEngineNotifyDisplayUpdate` | - |
 | RENDER-007 | External textures | todo | The registrar functions are stubs | - |
-| RENDER-008 | Impeller | partial | Nothing renders in multi-window mode ([flutter#151670](https://github.com/flutter/flutter/issues/151670)) | `tests/tst_image.cpp` |
+| RENDER-008 | Impeller | partial | Nothing renders in multi-window mode, except with `FlutterItem` ([flutter#151670](https://github.com/flutter/flutter/issues/151670)) | `tests/tst_image.cpp` |
 | RENDER-009 | Vulkan | todo | - | - |
 | RENDER-010 | Metal | todo | - | - |
 | RENDER-011 | Direct3D | todo | - | - |
@@ -74,7 +74,7 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | API-003 | Plugin registration | todo | - | - |
 | API-004 | Platform views | todo | - | - |
 | API-005 | QWidget integration | done | `FlutterWidget`. Tab only leaves Flutter in routes using `TraversalEdgeBehavior.leaveFlutterView`. Flutter can't take the focus from other widgets, call `setFocus()` on the `FlutterWidget` for that. Only tested on X11 | `tests/tst_widget.cpp` |
-| API-006 | QtQuick integration | todo | - | - |
+| API-006 | QtQuick integration | partial | `FlutterItem`, needs OpenGL. Costs one texture copy per frame. Missing: pinch and rotate gestures, touch other than as a mouse, drag and drop. Only tested on X11 | `tests/tst_quick.cpp` |
 | API-007 | Install rules and a public CMake target | todo | - | - |
 | API-008 | Destroying `Embedder` shuts down the engine | done | - | `tests/tst_shutdown.cpp` |
 | API-009 | Several `Embedder`s in one process | done | - | `tests/tst_shutdown.cpp` |

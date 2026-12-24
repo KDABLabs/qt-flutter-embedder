@@ -11,8 +11,10 @@
 
 #include "FlutterWindow.h"
 #include "Embedder.h"
+#include "OffscreenTarget.h"
 #include "PointerInput.h"
 #include "TextInput.h"
+#include "ViewHost.h"
 #include "3rdparty/flutter/key_mapping.h"
 #include "binary_messenger_impl.h"
 
@@ -96,6 +98,8 @@ FlutterWindow::FlutterWindow(Embedder &embedder)
 {
     setFormat(embedder.surfaceFormat());
     setSurfaceType(QWindow::OpenGLSurface);
+    if (embedder.isOffscreen())
+        m_offscreenTarget = std::make_unique<OffscreenTarget>();
     connect(this, &QWindow::visibilityChanged, this, [this] {
         m_embedder.updateLifecycleState();
     });
@@ -104,6 +108,85 @@ FlutterWindow::FlutterWindow(Embedder &embedder)
 FlutterWindow::~FlutterWindow()
 {
     detach();
+    if (m_offscreenTarget)
+        m_embedder.destroyOffscreenTarget(std::move(m_offscreenTarget));
+}
+
+OffscreenTarget *FlutterWindow::offscreenTarget() const
+{
+    return m_offscreenTarget.get();
+}
+
+qreal FlutterWindow::viewPixelRatio() const
+{
+    return m_host ? m_host->pixelRatio() : devicePixelRatio();
+}
+
+bool FlutterWindow::isViewShown() const
+{
+    if (m_offscreenTarget)
+        return m_host && m_host->isShown();
+    return visibility() != QWindow::Hidden && visibility() != QWindow::Minimized;
+}
+
+bool FlutterWindow::isViewFocused() const
+{
+    if (m_offscreenTarget)
+        return m_host && m_host->isFocused();
+    return QGuiApplication::focusWindow() == this;
+}
+
+void FlutterWindow::setViewCursor(Qt::CursorShape shape)
+{
+    if (m_host)
+        m_host->setViewCursor(shape);
+    else
+        setCursor(shape);
+}
+
+void FlutterWindow::setHost(ViewHost *host)
+{
+    if (m_host) {
+        QEvent leave(QEvent::Leave);
+        cancelMouse();
+        event(&leave);
+        if (m_host->isFocused()) {
+            QFocusEvent focusOut(QEvent::FocusOut);
+            event(&focusOut);
+        }
+        if (host)
+            m_host->viewTaken();
+    }
+
+    m_host = host;
+    hostStateChanged();
+}
+
+void FlutterWindow::setHostSize(QSize size)
+{
+    resize(size); // Has no platform window, so there's no resize event
+    sendSizeMetrics(size);
+}
+
+void FlutterWindow::hostStateChanged()
+{
+    // Queued, as neither is focused while the focus moves between two hosts
+    QMetaObject::invokeMethod(this, [this] { m_embedder.updateLifecycleState(); }, Qt::QueuedConnection);
+}
+
+void FlutterWindow::cancelMouse()
+{
+    m_embedder.m_pointerInput->cancelMouse(*this);
+}
+
+void FlutterWindow::refuseFocus()
+{
+    sendViewFocus(kUnfocused); // Otherwise the app shows a cursor
+}
+
+bool FlutterWindow::hasSameEmbedder(const FlutterWindow &other) const
+{
+    return &m_embedder == &other.m_embedder;
 }
 
 void FlutterWindow::detach()
@@ -203,7 +286,7 @@ void FlutterWindow::sendSizeMetrics(QSize sz)
         // No engine yet
         return;
 
-    const qreal pixelRatio = devicePixelRatio();
+    const qreal pixelRatio = viewPixelRatio();
 
     FlutterWindowMetricsEvent event = {};
     event.struct_size = sizeof(event);
@@ -234,7 +317,7 @@ void FlutterWindow::keyReleaseEvent(QKeyEvent *ev)
 void FlutterWindow::mousePressEvent(QMouseEvent *ev)
 {
     // Window managers only activate top-levels
-    if (!isTopLevel() && QGuiApplication::focusWindow() != this)
+    if (!m_host && !isTopLevel() && QGuiApplication::focusWindow() != this)
         requestActivate();
 
     m_embedder.m_pointerInput->handleMouseEvent(*this, *ev);
@@ -364,7 +447,7 @@ void FlutterWindow::onKeyReply(const PendingInput &message, bool handled)
     const bool isTab = message.qtKey == Qt::Key_Tab || message.qtKey == Qt::Key_Backtab;
     if (isTab && !handled && message.type != kFlutterKeyEventTypeUp
         && !(message.modifiers & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))
-        && QGuiApplication::focusWindow() == this) {
+        && isViewFocused()) {
         Q_EMIT focusLeft(message.qtKey == Qt::Key_Tab && !(message.modifiers & Qt::ShiftModifier));
         return;
     }
@@ -380,7 +463,7 @@ void FlutterWindow::returnKey(const PendingInput &message)
     if (isUp && !m_returnedKeys.remove(message.physical))
         return;
 
-    if (QGuiApplication::focusWindow() != this)
+    if (!isViewFocused())
         return;
 
     QKeyEvent &ev = *message.qtEvent;
@@ -391,7 +474,11 @@ void FlutterWindow::returnKey(const PendingInput &message)
             return;
     }
 
-    if (QWindow *parentWindow = parent()) {
+    if (m_host) {
+        if (!isUp)
+            m_returnedKeys.insert(message.physical);
+        m_host->returnKey(ev);
+    } else if (QWindow *parentWindow = parent()) {
         if (!isUp)
             m_returnedKeys.insert(message.physical);
         QCoreApplication::sendEvent(parentWindow, &ev);
@@ -415,8 +502,13 @@ void FlutterWindow::sendViewFocus(FlutterViewFocusState state, FlutterViewFocusD
 void FlutterWindow::handleFocusRequest(FlutterViewFocusDirection direction)
 {
     // Flutter drops the focus events sent before it built the view, so it can ask for what it already has
-    if (QGuiApplication::focusWindow() == this) {
+    if (isViewFocused()) {
         sendViewFocus(kFocused, direction);
+        return;
+    }
+
+    if (m_offscreenTarget) {
+        Q_EMIT focusRequested();
         return;
     }
 
@@ -483,6 +575,12 @@ bool FlutterWindow::makeCurrent()
 
 void FlutterWindow::swapBuffers()
 {
+    if (m_offscreenTarget) {
+        m_offscreenTarget->present();
+        QMetaObject::invokeMethod(this, &FlutterWindow::frameReady, Qt::QueuedConnection);
+        return;
+    }
+
     QMutexLocker locker(&m_surfaceMutex);
     if (m_canSwap && glContext()->surface() == this)
         glContext()->swapBuffers(this);

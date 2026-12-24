@@ -42,6 +42,7 @@ class BinaryMessenger;
 
 namespace KDAB {
 class FlutterWindow;
+class OffscreenTarget;
 class PlatformChannel;
 class PointerInput;
 class QuitHandler;
@@ -57,7 +58,8 @@ public:
         Metal = 16, /// Metal. Only available on macOS
         Vulkan = 32,
         Impeller = 64,
-        Embedded = 128 /// The windows start hidden, to be shown by a FlutterWidget
+        Embedded = 128, /// The windows start hidden, to be shown by a FlutterWidget
+        Offscreen = 256 /// The views are rendered to textures, to be shown by a FlutterItem
     };
     Q_DECLARE_FLAGS(Features, Feature)
 
@@ -91,6 +93,12 @@ public:
     /// Returns whether this embedder supports multi-window
     bool isMultiWindowMode() const;
 
+    /// Returns whether the views are rendered to textures instead of windows
+    bool isOffscreen() const;
+
+    /// Returns whether one of the views has the keyboard focus
+    bool isFocused() const;
+
     //// Returns whether this embedder is running GLES instead of GL
     bool isGLES() const;
 
@@ -118,6 +126,7 @@ private:
     void removeView(FlutterWindow &);
     void releaseWindow(FlutterWindow &);
     void destroyWindow(FlutterWindow *);
+    void destroyOffscreenTarget(std::unique_ptr<OffscreenTarget>);
     void shutdown();
     void updateLifecycleState();
     void createGLContexts();
