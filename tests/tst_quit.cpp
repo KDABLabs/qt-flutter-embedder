@@ -118,6 +118,22 @@ private Q_SLOTS:
     }
 
     // DESK-001
+    void otherEngineAlreadyShutDown()
+    {
+        ButtonApp other;
+        QVERIFY(other.run({}));
+        QTRY_VERIFY_WITH_TIMEOUT(other.isReady(0), 30000);
+        other.embedder().mainWindow().close();
+        QTRY_VERIFY(!other.embedder().engine());
+
+        quitLater();
+        QEXPECT_FAIL("", "Waits for a reply from the engine that shut down", Abort);
+        QCOMPARE(execApp(), 0);
+        QCOMPARE(m_app->exitRequests(), 1);
+        QCOMPARE(other.exitRequests(), 1);
+    }
+
+    // DESK-001
     void embedderDestroyedWhileAsking()
     {
         quitLater();
