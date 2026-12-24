@@ -127,7 +127,6 @@ private Q_SLOTS:
         QTRY_VERIFY(!other.embedder().engine());
 
         quitLater();
-        QEXPECT_FAIL("", "Waits for a reply from the engine that shut down", Abort);
         QCOMPARE(execApp(), 0);
         QCOMPARE(m_app->exitRequests(), 1);
         QCOMPARE(other.exitRequests(), 1);

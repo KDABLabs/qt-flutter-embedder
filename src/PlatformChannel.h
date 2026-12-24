@@ -28,7 +28,7 @@ public:
     explicit PlatformChannel(Embedder &);
 
     /// Asks the app if it's fine to exit. The callback gets "exit", "cancel" or empty if nothing replied.
-    /// Returns false if the app isn't ready to be asked, in which case the callback isn't called.
+    /// Returns false if the app isn't running or ready to be asked, in which case the callback isn't called.
     bool requestExit(std::function<void(const QString &response)>);
 
 private:

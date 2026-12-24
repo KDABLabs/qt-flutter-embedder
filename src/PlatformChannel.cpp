@@ -110,7 +110,7 @@ void PlatformChannel::exitApplication(const QJsonObject &args, const Reply &repl
 
 bool PlatformChannel::requestExit(std::function<void(const QString &)> callback)
 {
-    if (!m_appInitialized)
+    if (!m_appInitialized || !m_embedder.engine())
         return false;
 
     const QByteArray json = R"({"method":"System.requestAppExit","args":[{"type":"cancelable"}]})";
