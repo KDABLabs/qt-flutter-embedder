@@ -42,6 +42,20 @@ private Q_SLOTS:
     }
 
     // WIN-004
+    void closingWithQueuedFrames()
+    {
+        QSKIP("Crashes");
+        QPointer<FlutterWindow> secondary = addWindow();
+        QVERIFY(secondary);
+
+        m_app.withQueuedFrames([&secondary] { secondary->close(); });
+
+        QTRY_VERIFY(!secondary);
+        m_app.redrawLastFrames();
+        clickAndVerify(m_app.embedder().mainWindow());
+    }
+
+    // WIN-004
     void closingMainWindow()
     {
         FlutterWindow *secondary = addWindow();
