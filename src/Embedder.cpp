@@ -50,6 +50,15 @@ Q_LOGGING_CATEGORY(qtembedder, "qtembedder", QtWarningMsg)
 using namespace KDAB;
 namespace fs = std::filesystem;
 
+namespace {
+/// Has the id and not the window, as the engine sometimes keeps drawing a view after removing it
+struct ViewSurface
+{
+    Embedder *embedder;
+    FlutterViewId viewId;
+};
+}
+
 static bool isAOT()
 {
 #ifdef FLUTTER_AOT
@@ -252,8 +261,8 @@ bool Embedder::runFlutter(int argc, char **argv, const std::string &project_path
         m_flutterCompositor.present_view_callback = [](const FlutterPresentViewInfo *info) {
             qCInfo(qtembedder) << "compositor.present_view_callback: view=" << info->view_id;
             auto embedder = reinterpret_cast<Embedder *>(info->user_data);
-            auto window = embedder->windowForId(info->view_id);
-            if (window)
+            const QMutexLocker locker(&embedder->m_windowsMutex);
+            if (auto window = embedder->windowForId(info->view_id))
                 window->swapBuffers();
             return true;
         };
@@ -270,13 +279,15 @@ bool Embedder::runFlutter(int argc, char **argv, const std::string &project_path
                                << "x" << config->size.height;
 
             auto embedder = reinterpret_cast<Embedder *>(user_data);
+            const QMutexLocker locker(&embedder->m_windowsMutex);
             auto window = embedder->windowForId(config->view_id);
-            Q_ASSERT(window); // TODO: Create it and actually assert if it existed already
+            if (!window)
+                return false;
 
             if (auto target = window->offscreenTarget()) {
                 backing_store_out->struct_size = sizeof(FlutterBackingStore);
                 backing_store_out->type = kFlutterBackingStoreTypeOpenGL;
-                backing_store_out->user_data = window;
+                backing_store_out->user_data = nullptr;
                 backing_store_out->open_gl.type = kFlutterOpenGLTargetTypeFramebuffer;
                 backing_store_out->open_gl.framebuffer = {
                     .target = GL_RGBA8,
@@ -289,16 +300,18 @@ bool Embedder::runFlutter(int argc, char **argv, const std::string &project_path
 
             FlutterOpenGLSurface glSurface = {};
             glSurface.struct_size = sizeof(FlutterOpenGLSurface);
-            glSurface.user_data = window;
+            glSurface.user_data = new ViewSurface { embedder, config->view_id };
             glSurface.format = GL_RGBA8;
             glSurface.make_current_callback = [](void *user_data, bool *state_changed) {
                 *state_changed = false;
-                auto window = reinterpret_cast<FlutterWindow *>(user_data);
-                qCInfo(qtembedder) << "glSurface.make_current_callback id=" << window->id();
+                const auto [embedder, viewId] = *static_cast<ViewSurface *>(user_data);
+                qCInfo(qtembedder) << "glSurface.make_current_callback id=" << viewId;
 
-                const bool result = window->makeCurrent();
+                const QMutexLocker locker(&embedder->m_windowsMutex);
+                auto window = embedder->windowForId(viewId);
+                const bool result = window ? window->makeCurrent() : embedder->glContext()->makeCurrent(embedder->m_fallbackSurface);
                 if (!result) {
-                    qCWarning(qtembedder) << "Failed to make context current for window" << window->id();
+                    qCWarning(qtembedder) << "Failed to make context current for window" << viewId;
                     return false;
                 }
 
@@ -308,14 +321,13 @@ bool Embedder::runFlutter(int argc, char **argv, const std::string &project_path
             glSurface.clear_current_callback = [](void *user_data, bool *state_changed) {
                 *state_changed = false;
                 // TODO: Clear color
-                auto window = reinterpret_cast<FlutterWindow *>(user_data);
-                qCInfo(qtembedder) << "glSurface.clear_current_callback id=" << window->id();
+                qCInfo(qtembedder) << "glSurface.clear_current_callback id=" << static_cast<ViewSurface *>(user_data)->viewId;
                 return true;
             };
 
-            // Can outlive the window, don't dereference user_data
-            glSurface.destruction_callback = [](void *) {
+            glSurface.destruction_callback = [](void *user_data) {
                 qCInfo(qtembedder) << "glSurface.destruction_callback";
+                delete static_cast<ViewSurface *>(user_data);
             };
 
             FlutterOpenGLBackingStore glStore;
@@ -324,7 +336,7 @@ bool Embedder::runFlutter(int argc, char **argv, const std::string &project_path
 
             backing_store_out->struct_size = sizeof(FlutterBackingStore);
             backing_store_out->type = kFlutterBackingStoreTypeOpenGL;
-            backing_store_out->user_data = window;
+            backing_store_out->user_data = nullptr;
             // backing_store_out->did_update TODO
             backing_store_out->open_gl = glStore;
 
@@ -727,7 +739,6 @@ void Embedder::updateLifecycleState()
 
 FlutterWindow *Embedder::windowForId(FlutterViewId id) const
 {
-    QMutexLocker locker(&m_windowsMutex);
     auto it = std::find_if(m_windows.cbegin(), m_windows.cend(), [id](auto w) {
         return w->id() == id;
     });
