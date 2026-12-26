@@ -256,6 +256,30 @@ private Q_SLOTS:
         QTRY_COMPARE(m_app.clicks(0), 1);
     }
 
+    // INPUT-001
+    // INPUT-007
+    void clickAfterKeys()
+    {
+        clickWithKeys(window());
+        QEXPECT_FAIL("", "The click overtakes the second key", Continue);
+        QCOMPARE(m_app.keysBeforePointerDown(), 2);
+    }
+
+    // INPUT-001
+    // INPUT-007
+    void clickInOtherWindowAfterKeys()
+    {
+        FlutterWindow *secondary = m_app.embedder().addWindow();
+        QVERIFY(secondary);
+        QTRY_VERIFY_WITH_TIMEOUT(secondary->isVisible() && m_app.isReady(secondary->id()), 10000);
+
+        enter(window(), QPoint(20, 200));
+        clickWithKeys(*secondary);
+        QEXPECT_FAIL("", "The click overtakes the second key", Continue);
+        QCOMPARE(m_app.keysBeforePointerDown(), 2);
+        secondary->close();
+    }
+
     void cleanupTestCase()
     {
         if (m_app.embedder().engine())
@@ -266,6 +290,26 @@ private:
     FlutterWindow &window() const
     {
         return m_app.embedder().mainWindow();
+    }
+
+    /// Doesn't wait between the events. The keys go to the main window.
+    void clickWithKeys(FlutterWindow &target)
+    {
+        const ButtonApp::NativeKey shift = { Qt::Key_Shift, 0x32, 0xffe1, {} };
+        const ButtonApp::NativeKey control = { Qt::Key_Control, 0x25, 0xffe3, {} };
+
+        m_app.resetKeys();
+        ButtonApp::sendKey(window(), QEvent::KeyPress, shift);
+        ButtonApp::sendKey(window(), QEvent::KeyPress, control);
+        if (&target != &window()) {
+            leave(window());
+            enter(target, ButtonApp::center(target));
+        }
+        ButtonApp::click(target, ButtonApp::center(target));
+        ButtonApp::sendKey(window(), QEvent::KeyRelease, control);
+        ButtonApp::sendKey(window(), QEvent::KeyRelease, shift);
+        QTRY_COMPARE(m_app.clicks(target.id()), 1);
+        QTRY_COMPARE(m_app.keys().size(), 4);
     }
 
     static void enter(QWindow &window, QPoint pos)

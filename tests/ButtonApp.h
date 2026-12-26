@@ -168,9 +168,10 @@ public:
                 m_ready.insert(arg);
             else if (call.method_name() == "clicked")
                 ++m_clicks[arg];
-            else if (call.method_name() == "pointerDown")
+            else if (call.method_name() == "pointerDown") {
                 m_lastPointerDown = std::chrono::microseconds(arg);
-            else if (call.method_name() == "buttons")
+                m_keysBeforePointerDown = int(m_keys.size());
+            } else if (call.method_name() == "buttons")
                 m_buttons << int(arg);
             result->Success();
         });
@@ -286,6 +287,12 @@ public:
         return m_lastPointerDown;
     }
 
+    /// How many of keys() Flutter got before the last pointer down event
+    int keysBeforePointerDown() const
+    {
+        return m_keysBeforePointerDown;
+    }
+
     /// The pressed buttons in each pointer down, move and up event Flutter got
     QList<int> buttons() const
     {
@@ -379,6 +386,8 @@ public:
     {
         QWindowSystemInterface::handleExtendedKeyEvent(&window, type, key.qtKey, modifiers, key.scanCode, key.keysym, 0,
                                                        key.text, autoRepeat);
+        // QTest doesn't use the queue, so its clicks would overtake the key
+        QWindowSystemInterface::flushWindowSystemEvents();
     }
 
     static QPoint center(const QWindow &window)
@@ -396,6 +405,7 @@ private:
     QSet<FlutterViewId> m_ready;
     QHash<FlutterViewId, int> m_clicks;
     std::optional<std::chrono::microseconds> m_lastPointerDown;
+    int m_keysBeforePointerDown = 0;
     QList<int> m_buttons;
     QList<Key> m_keys;
     QHash<QString, Text> m_texts;
