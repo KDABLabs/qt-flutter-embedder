@@ -38,6 +38,14 @@ private Q_SLOTS:
         QTRY_VERIFY_WITH_TIMEOUT(m_app.isReady(0), 30000);
     }
 
+    /// Most tests use the same colors, so the texture of the previous one can't stay
+    void init()
+    {
+        const QColor background("#fef7ff");
+        m_app.showTexture(0);
+        QTRY_COMPARE(shown(window()), Colors(background, background));
+    }
+
     void image_data()
     {
         QTest::addColumn<Embedder::Features>("features");
