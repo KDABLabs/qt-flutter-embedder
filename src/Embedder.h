@@ -151,6 +151,7 @@ private:
     _FlutterEngine *m_flutterEngine = nullptr;
     FlutterCompositor m_flutterCompositor;
     QVector<FlutterWindow *> m_windows;
+    FlutterWindow *m_mainWindow = nullptr; // Used by the raster thread without the mutex, as it's never removed
     FlutterViewId m_nextWindowId = 0; // Flutter always renders to view 0
     QMutex m_windowsMutex; // Held by the raster thread while it uses a window, and by the main thread to change m_windows
 

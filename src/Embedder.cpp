@@ -74,6 +74,7 @@ Embedder::Embedder(Features features)
     window->resize(1000, 1000);
     if (!(features & (Features(Feature::Embedded) | Feature::Offscreen)))
         window->show();
+    m_mainWindow = window;
     m_windows << window;
 
     m_state.messenger = FlutterDesktopMessengerReferenceOwner(
@@ -125,7 +126,7 @@ _FlutterEngine *Embedder::engine() const
 
 FlutterWindow &Embedder::mainWindow() const
 {
-    return *m_windows.first();
+    return *m_mainWindow;
 }
 
 bool Embedder::runFlutter(int argc, char **argv, const std::string &project_path, const std::string &icudtl_path)
@@ -563,16 +564,17 @@ FlutterWindow *Embedder::addWindow()
         }
     };
 
-    auto result = FlutterEngineAddView(m_flutterEngine, &info);
-    if (result != kSuccess) {
-        qCWarning(qtembedder) << "Embedder: Error adding view";
-        delete window;
-        return nullptr;
-    }
-
+    // The raster thread can need it before FlutterEngineAddView() returns
     {
         QMutexLocker locker(&m_windowsMutex);
         m_windows << window;
+    }
+
+    auto result = FlutterEngineAddView(m_flutterEngine, &info);
+    if (result != kSuccess) {
+        qCWarning(qtembedder) << "Embedder: Error adding view";
+        destroyWindow(window);
+        return nullptr;
     }
     window->setTitle(QString("Window #%1").arg(m_windows.size()));
 
