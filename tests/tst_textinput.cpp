@@ -55,8 +55,7 @@ private Q_SLOTS:
         focus(Field::Single);
         QVERIFY(query(Qt::ImEnabled).toBool());
 
-        ButtonApp::click(window(), QPoint(10, 10));
-        QTRY_VERIFY(!query(Qt::ImEnabled).toBool());
+        unfocus();
     }
 
     // INPUT-008
@@ -114,7 +113,8 @@ private Q_SLOTS:
         for (const auto &key : { s_a, s_b, s_a, s_b })
             type(key);
         ButtonApp::click(window(), ButtonApp::fieldCenter(window(), Field::Multiline));
-        QTRY_COMPARE_WITH_TIMEOUT(text(Field::Single), "abab", 1000);
+        QTRY_COMPARE(text(Field::Single), "abab");
+        QTRY_COMPARE(query(Qt::ImSurroundingText).toString(), text(Field::Multiline));
     }
 
     // INPUT-008
@@ -296,11 +296,16 @@ private:
         ButtonApp::sendKey(window(), QEvent::KeyRelease, s_control, Qt::ControlModifier);
     }
 
-    void focus(Field field)
+    void unfocus()
     {
-        // Unfocus first, so we know when the new field got focus
+        m_app.waitForFrame(); // Fields ignore clicks outside until they are rebuilt with the focus
         ButtonApp::click(window(), QPoint(10, 10));
         QTRY_VERIFY(!query(Qt::ImEnabled).toBool());
+    }
+
+    void focus(Field field)
+    {
+        unfocus(); // So we know when the new field got focus
         ButtonApp::click(window(), ButtonApp::fieldCenter(window(), field));
         QTRY_VERIFY(query(Qt::ImEnabled).toBool());
         m_app.resetKeys();
