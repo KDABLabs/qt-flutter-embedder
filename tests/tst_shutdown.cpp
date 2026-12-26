@@ -30,7 +30,7 @@ private Q_SLOTS:
 
         app.reset();
 
-        QVERIFY(!hasUiThread());
+        QTRY_VERIFY(!hasUiThread()); // Joined threads stay in /proc for a moment
 
         // Tasks the engine had posted must not run anymore
         QTest::qWait(100);
