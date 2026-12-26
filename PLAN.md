@@ -22,7 +22,7 @@ Features are tracked in [TRACEABILITY.md](TRACEABILITY.md).
 - [ ] A key can stay pressed in Flutter if its secondary window closes meanwhile (not reproduced)
 - [ ] The pointer tests depend on the evaluation order of arguments, GCC swaps x and y (`ButtonApp::run`)
 - [x] Mouse events overtake keys that wait for the reply to the previous one, so a quick Ctrl+Shift click can arrive as a Shift click, and what was typed right before clicking another text field goes there
-- [ ] Closing a window while Flutter is busy can crash, then or in a later frame that only updates a texture: the engine still draws the view after removing it
+- [x] Closing a window while Flutter is busy can crash, then or in a later frame that only updates a texture: the engine still draws the view after removing it
 
 # issues
 

@@ -78,7 +78,8 @@ public:
     /// Returns the 1st view
     FlutterWindow &mainWindow() const;
 
-    /// Returns the window having said id, nullptr otherwise
+    /// Returns the window having said id, nullptr otherwise.
+    /// Only for the main thread.
     FlutterWindow *windowForId(FlutterViewId) const;
 
     /// Returns the OpenGL context
@@ -151,7 +152,7 @@ private:
     FlutterCompositor m_flutterCompositor;
     QVector<FlutterWindow *> m_windows;
     FlutterViewId m_nextWindowId = 0; // Flutter always renders to view 0
-    mutable QMutex m_windowsMutex; // windowForId() is called from the raster thread
+    QMutex m_windowsMutex; // Held by the raster thread while it uses a window, and by the main thread to change m_windows
 
     std::shared_ptr<TextureRegistry> m_textureRegistry;
     std::unique_ptr<FlutterDesktopTextureRegistrar> m_desktopTextureRegistrar;

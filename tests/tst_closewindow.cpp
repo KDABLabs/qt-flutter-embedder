@@ -44,7 +44,6 @@ private Q_SLOTS:
     // WIN-004
     void closingWithQueuedFrames()
     {
-        QSKIP("Crashes");
         QPointer<FlutterWindow> secondary = addWindow();
         QVERIFY(secondary);
 
