@@ -17,7 +17,7 @@ Features are tracked in [TRACEABILITY.md](TRACEABILITY.md).
 - [x] `quit()` in a `QGuiApplication` with `quitOnLastWindowClosed` off closes the window but leaves the process running, as the close waits for the app's reply
 - [x] `QApplication::quit()` doesn't ask the app, so it can't veto it
 - [x] An embedded view takes the focus from the widgets around it when it starts, or whenever Flutter requests focus
-- [ ] `mainWindow()` reads `m_windows` in the raster thread without the mutex
+- [x] `mainWindow()` reads `m_windows` in the raster thread without the mutex
 - [ ] The debug engine aborts if the mouse enters and leaves the window before `runFlutter()`
 - [ ] A key can stay pressed in Flutter if its secondary window closes meanwhile (not reproduced)
 - [ ] The pointer tests depend on the evaluation order of arguments, GCC swaps x and y (`ButtonApp::run`)
