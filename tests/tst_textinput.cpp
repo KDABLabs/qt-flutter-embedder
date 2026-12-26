@@ -114,7 +114,6 @@ private Q_SLOTS:
         for (const auto &key : { s_a, s_b, s_a, s_b })
             type(key);
         ButtonApp::click(window(), ButtonApp::fieldCenter(window(), Field::Multiline));
-        QEXPECT_FAIL("", "The click overtakes the keys", Continue);
         QTRY_COMPARE_WITH_TIMEOUT(text(Field::Single), "abab", 1000);
     }
 

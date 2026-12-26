@@ -11,6 +11,7 @@
 
 #include "FlutterWindow.h"
 #include "Embedder.h"
+#include "InputQueue.h"
 #include "OffscreenTarget.h"
 #include "PointerInput.h"
 #include "TextInput.h"
@@ -185,7 +186,7 @@ void FlutterWindow::hostStateChanged()
 
 void FlutterWindow::cancelMouse()
 {
-    m_embedder.m_pointerInput->cancelMouse(*this);
+    enqueuePointerInput([this](PointerInput &input) { input.cancelMouse(*this); });
 }
 
 void FlutterWindow::refuseFocus()
@@ -262,14 +263,16 @@ bool FlutterWindow::event(QEvent *ev)
         sendSizeMetrics(size());
         break;
     case QEvent::Enter:
-        m_embedder.m_pointerInput->handleEnter(*this, static_cast<QEnterEvent *>(ev)->position());
+        enqueuePointerInput([this, pos = static_cast<QEnterEvent *>(ev)->position()](PointerInput &input) { input.handleEnter(*this, pos); });
         break;
     case QEvent::Leave:
-        m_embedder.m_pointerInput->handleLeave(*this);
+        enqueuePointerInput([this](PointerInput &input) { input.handleLeave(*this); });
         break;
-    case QEvent::NativeGesture:
-        m_embedder.m_pointerInput->handleGestureEvent(*this, *static_cast<QNativeGestureEvent *>(ev));
+    case QEvent::NativeGesture: {
+        const std::shared_ptr<QNativeGestureEvent> gesture(static_cast<QNativeGestureEvent *>(ev)->clone());
+        enqueuePointerInput([this, gesture](PointerInput &input) { input.handleGestureEvent(*this, *gesture); });
         return true;
+    }
     default:
         break;
     }
@@ -329,12 +332,12 @@ void FlutterWindow::mousePressEvent(QMouseEvent *ev)
     if (!m_host && !isTopLevel() && QGuiApplication::focusWindow() != this)
         requestActivate();
 
-    m_embedder.m_pointerInput->handleMouseEvent(*this, *ev);
+    enqueueMouseEvent(*ev);
 }
 
 void FlutterWindow::mouseReleaseEvent(QMouseEvent *ev)
 {
-    m_embedder.m_pointerInput->handleMouseEvent(*this, *ev);
+    enqueueMouseEvent(*ev);
 }
 
 void FlutterWindow::mouseDoubleClickEvent(QMouseEvent *)
@@ -344,12 +347,27 @@ void FlutterWindow::mouseDoubleClickEvent(QMouseEvent *)
 
 void FlutterWindow::mouseMoveEvent(QMouseEvent *ev)
 {
-    m_embedder.m_pointerInput->handleMouseEvent(*this, *ev);
+    enqueueMouseEvent(*ev);
 }
 
 void FlutterWindow::wheelEvent(QWheelEvent *ev)
 {
-    m_embedder.m_pointerInput->handleWheelEvent(*this, *ev);
+    const std::shared_ptr<QWheelEvent> wheel(ev->clone());
+    enqueuePointerInput([this, wheel](PointerInput &input) { input.handleWheelEvent(*this, *wheel); });
+}
+
+void FlutterWindow::enqueueMouseEvent(const QMouseEvent &ev)
+{
+    const std::shared_ptr<QMouseEvent> mouse(ev.clone());
+    enqueuePointerInput([this, mouse](PointerInput &input) { input.handleMouseEvent(*this, *mouse); });
+}
+
+void FlutterWindow::enqueuePointerInput(std::function<void(PointerInput &)> send)
+{
+    m_embedder.m_inputQueue->enqueue([window = QPointer(this), send = std::move(send)] {
+        if (window)
+            send(*window->m_embedder.m_pointerInput);
+    });
 }
 
 void FlutterWindow::sendKeyEventToFlutter(QKeyEvent *ev)
@@ -400,58 +418,62 @@ void FlutterWindow::sendKeyEventToFlutter(QKeyEvent *ev)
 
 void FlutterWindow::enqueueInput(const PendingInput &message)
 {
-    m_pendingInput.enqueue(message);
-    sendPendingInput();
+    m_embedder.m_inputQueue->enqueue([window = QPointer(this), message] {
+        if (window)
+            window->sendInput(message);
+    });
 }
 
-/// Text is only inserted after the framework replies that it didn't use the key as a shortcut.
-/// Sends one key at a time, otherwise a backspace could reach the framework before the text it should delete.
-void FlutterWindow::sendPendingInput()
+void FlutterWindow::sendInput(const PendingInput &message)
 {
-    while (m_embedder.engine() && !m_waitingForKeyReply && !m_pendingInput.isEmpty()) {
-        const PendingInput message = m_pendingInput.dequeue();
-        if (message.inputMethodEvent) {
-            m_embedder.m_textInput->handleInputMethodEvent(m_id, *message.inputMethodEvent);
-            continue;
-        }
+    if (!m_embedder.engine())
+        return;
 
-        const QByteArray character = message.text.toUtf8();
-
-        FlutterKeyEvent event = {};
-        event.struct_size = sizeof(event);
-        event.timestamp = double(message.timestamp);
-        event.type = message.type;
-        event.physical = message.physical;
-        event.logical = message.logical;
-        event.character = character.isEmpty() ? nullptr : character.constData();
-        event.synthesized = message.synthesized;
-        event.device_type = kFlutterKeyEventDeviceTypeKeyboard;
-        FlutterEngineSendKeyEvent(m_embedder.engine(), &event, nullptr, nullptr);
-
-        // The framework dispatches the synthesized ones without waiting for the legacy message
-        if (message.synthesized)
-            continue;
-
-        // It holds the others until it gets it, see https://github.com/flutter/flutter/issues/132433
-        m_waitingForKeyReply = true;
-        m_embedder.binaryMessenger()->Send(
-            "flutter/keyevent", reinterpret_cast<const uint8_t *>(message.rawMessage.constData()),
-            size_t(message.rawMessage.size()), [window = QPointer(this), message](const uint8_t *data, size_t size) {
-                const auto json = QByteArray::fromRawData(reinterpret_cast<const char *>(data), qsizetype(size));
-                if (window)
-                    window->onKeyReply(message, QJsonDocument::fromJson(json)["handled"].toBool());
-            });
+    if (message.inputMethodEvent) {
+        m_embedder.m_textInput->handleInputMethodEvent(m_id, *message.inputMethodEvent);
+        return;
     }
+
+    const QByteArray character = message.text.toUtf8();
+
+    FlutterKeyEvent event = {};
+    event.struct_size = sizeof(event);
+    event.timestamp = double(message.timestamp);
+    event.type = message.type;
+    event.physical = message.physical;
+    event.logical = message.logical;
+    event.character = character.isEmpty() ? nullptr : character.constData();
+    event.synthesized = message.synthesized;
+    event.device_type = kFlutterKeyEventDeviceTypeKeyboard;
+    FlutterEngineSendKeyEvent(m_embedder.engine(), &event, nullptr, nullptr);
+
+    // The framework dispatches the synthesized ones without waiting for the legacy message
+    if (message.synthesized)
+        return;
+
+    // It holds the others until it gets it, see https://github.com/flutter/flutter/issues/132433
+    // Text is only inserted after the framework replies that it didn't use the key as a shortcut,
+    // so without waiting a backspace could reach the framework before the text it should delete.
+    InputQueue &queue = *m_embedder.m_inputQueue;
+    queue.hold();
+    m_embedder.binaryMessenger()->Send(
+        "flutter/keyevent", reinterpret_cast<const uint8_t *>(message.rawMessage.constData()),
+        size_t(message.rawMessage.size()), [&queue, window = QPointer(this), message](const uint8_t *data, size_t size) {
+            const auto json = QByteArray::fromRawData(reinterpret_cast<const char *>(data), qsizetype(size));
+            if (window)
+                window->onKeyReply(message, QJsonDocument::fromJson(json)["handled"].toBool());
+            else
+                queue.resume();
+        });
 }
 
 void FlutterWindow::onKeyReply(const PendingInput &message, bool handled)
 {
-    m_waitingForKeyReply = false;
     const bool isUp = message.type == kFlutterKeyEventTypeUp;
     if (!handled && !isUp)
         handled = m_embedder.m_textInput->handleKeyPress(m_id, message.qtKey, message.modifiers, message.text);
 
-    sendPendingInput();
+    m_embedder.m_inputQueue->resume();
 
     const bool isTab = message.qtKey == Qt::Key_Tab || message.qtKey == Qt::Key_Backtab;
     if (isTab && !handled && message.type != kFlutterKeyEventTypeUp

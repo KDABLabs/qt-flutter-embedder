@@ -261,7 +261,6 @@ private Q_SLOTS:
     void clickAfterKeys()
     {
         clickWithKeys(window());
-        QEXPECT_FAIL("", "The click overtakes the second key", Continue);
         QCOMPARE(m_app.keysBeforePointerDown(), 2);
     }
 
@@ -275,7 +274,6 @@ private Q_SLOTS:
 
         enter(window(), QPoint(20, 200));
         clickWithKeys(*secondary);
-        QEXPECT_FAIL("", "The click overtakes the second key", Continue);
         QCOMPARE(m_app.keysBeforePointerDown(), 2);
         secondary->close();
     }
