@@ -15,6 +15,7 @@ Can be used to launch a 100% flutter app or to integrate flutter into an existin
 - QWindow
 - QWidget
 - QtQuick
+- External textures
 - Platform Channels (Dart calling C++)
 
 ## To-do
@@ -69,6 +70,21 @@ FlutterItem {
 Link to `qtembedder_quick`. It needs the same setup as QWidget, and Tab works the same way. Add `-q` instead of `-w` to see it running.
 
 Flutter is rendered to a texture, so the item can be overlapped, clipped, transformed or translucent.
+
+## Showing Qt content inside Flutter
+
+`ExternalTexture` shows images or GL textures made in C++ in Flutter's `Texture` widget:
+
+```cpp
+ExternalTexture texture(embedder);
+texture.setImage(image); // From any thread, for each new frame
+```
+
+```dart
+Texture(textureId: id) // texture.id(), sent through a platform channel
+```
+
+It only shows pixels: there's no input, and Flutter stretches the texture to the size of the widget.
 
 ## Troubleshooting
 

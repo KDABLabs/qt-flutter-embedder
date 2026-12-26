@@ -38,7 +38,10 @@ using FlutterDesktopMessengerReferenceOwner =
 
 namespace flutter {
 class BinaryMessenger;
+class TextureRegistrar;
 }
+
+struct FlutterDesktopTextureRegistrar;
 
 namespace KDAB {
 class FlutterWindow;
@@ -47,6 +50,7 @@ class PlatformChannel;
 class PointerInput;
 class QuitHandler;
 class TextInput;
+class TextureRegistry;
 class Embedder
 {
 public:
@@ -108,6 +112,11 @@ public:
 
     flutter::BinaryMessenger *binaryMessenger() const;
 
+    /// For code written against Flutter's C++ API. ExternalTexture is simpler, and also supports GL textures.
+    flutter::TextureRegistrar *textureRegistrar() const;
+
+    std::shared_ptr<TextureRegistry> textureRegistry() const;
+
 private:
     friend class FlutterWindow;
     friend class PointerInput;
@@ -141,6 +150,9 @@ private:
     FlutterViewId m_nextWindowId = 0; // Flutter always renders to view 0
     mutable QMutex m_windowsMutex; // windowForId() is called from the raster thread
 
+    std::shared_ptr<TextureRegistry> m_textureRegistry;
+    std::unique_ptr<FlutterDesktopTextureRegistrar> m_desktopTextureRegistrar;
+    std::unique_ptr<flutter::TextureRegistrar> m_textureRegistrar;
     std::unique_ptr<TextInput> m_textInput;
     std::unique_ptr<PointerInput> m_pointerInput;
     std::unique_ptr<PlatformChannel> m_platformChannel;

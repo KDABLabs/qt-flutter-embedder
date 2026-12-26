@@ -3,7 +3,6 @@
 // found in the src/3rdparty/flutter/LICENSE file.
 
 #include "glfw_shell.h"
-#include "flutter_texture_registrar.h"
 
 #include <iostream>
 
@@ -20,32 +19,6 @@ void FlutterDesktopMessengerRelease(FlutterDesktopMessengerRef messenger)
 {
     messenger->Release();
 }
-
-int64_t FlutterDesktopTextureRegistrarRegisterExternalTexture(
-    FlutterDesktopTextureRegistrarRef texture_registrar,
-    const FlutterDesktopTextureInfo *texture_info)
-{
-    std::cerr << "GLFW Texture support is not implemented yet." << std::endl;
-    return -1;
-}
-
-void FlutterDesktopTextureRegistrarUnregisterExternalTexture(
-    FlutterDesktopTextureRegistrarRef texture_registrar,
-    int64_t texture_id,
-    void (*callback)(void *user_data),
-    void *user_data)
-{
-    std::cerr << "GLFW Texture support is not implemented yet." << std::endl;
-}
-
-bool FlutterDesktopTextureRegistrarMarkExternalTextureFrameAvailable(
-    FlutterDesktopTextureRegistrarRef texture_registrar,
-    int64_t texture_id)
-{
-    std::cerr << "GLFW Texture support is not implemented yet." << std::endl;
-    return false;
-}
-
 
 void FlutterDesktopMessengerUnlock(FlutterDesktopMessengerRef messenger)
 {

@@ -83,9 +83,13 @@ public:
         Delta
     };
 
+    std::function<void(KDAB::Embedder &)> beforeRun;
+
     bool run(KDAB::Embedder::Features features)
     {
         m_embedder = std::make_unique<KDAB::Embedder>(features);
+        if (beforeRun)
+            beforeRun(*m_embedder);
 
         flutter::MethodChannel<> channel(m_embedder->binaryMessenger(),
                                          "qtembedder.kdab.com/buttonTest",
@@ -214,6 +218,12 @@ public:
     void requestTextFocus()
     {
         invokeAndWait("focusTextField", {});
+    }
+
+    /// Shows an external texture in a 64x64 square on the right, in all views
+    void showTexture(int64_t id)
+    {
+        invokeAndWait("showTexture", {}, qint64(id));
     }
 
     /// The focus events the framework dispatched, as "<view> <state> <direction>"

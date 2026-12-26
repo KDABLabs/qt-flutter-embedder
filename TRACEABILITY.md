@@ -47,7 +47,7 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | RENDER-004 | Resource context for texture uploads | done | - | `tests/tst_image.cpp` |
 | RENDER-005 | Vsync | todo | `vsync_callback` | - |
 | RENDER-006 | Display info and refresh rate | todo | `FlutterEngineNotifyDisplayUpdate` | - |
-| RENDER-007 | External textures | todo | The registrar functions are stubs | - |
+| RENDER-007 | External textures | done | `ExternalTexture`, for images and GL textures. `flutter::TextureRegistrar` only does pixel buffers, its GPU surfaces are Windows only | `tests/tst_texture.cpp` |
 | RENDER-008 | Impeller | partial | Nothing renders in multi-window mode, except with `FlutterItem` ([flutter#151670](https://github.com/flutter/flutter/issues/151670)) | `tests/tst_image.cpp` |
 | RENDER-009 | Vulkan | todo | - | - |
 | RENDER-010 | Metal | todo | - | - |
