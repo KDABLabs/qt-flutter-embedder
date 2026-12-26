@@ -11,6 +11,7 @@
 
 #include "Embedder.h"
 #include "FlutterWindow.h"
+#include "OffscreenTarget.h"
 #include "PlatformChannel.h"
 #include "PointerInput.h"
 #include "QuitHandler.h"
@@ -58,7 +59,7 @@ Embedder::Embedder(Features features)
 {
     auto window = new FlutterWindow(*this);
     window->resize(1000, 1000);
-    if (!(features & Feature::Embedded))
+    if (!(features & (Features(Feature::Embedded) | Feature::Offscreen)))
         window->show();
     m_windows << window;
 
@@ -163,10 +164,17 @@ bool Embedder::runFlutter(int argc, char **argv, const std::string &project_path
         return true;
     };
 
-    config.open_gl.fbo_callback = [](void *) -> uint32_t {
-        qCInfo(qtembedder) << "fbo_callback:";
-        return 0;
-    };
+    if (isOffscreen()) {
+        config.open_gl.fbo_with_frame_info_callback = [](void *userdata, const FlutterFrameInfo *info) -> uint32_t {
+            auto embedder = reinterpret_cast<Embedder *>(userdata);
+            return embedder->mainWindow().offscreenTarget()->framebuffer(QSize(int(info->size.width), int(info->size.height)));
+        };
+    } else {
+        config.open_gl.fbo_callback = [](void *) -> uint32_t {
+            qCInfo(qtembedder) << "fbo_callback:";
+            return 0;
+        };
+    }
 
     config.open_gl.gl_proc_resolver = [](void *userdata, const char *name) -> void * {
         auto embedder = reinterpret_cast<Embedder *>(userdata);
@@ -250,6 +258,20 @@ bool Embedder::runFlutter(int argc, char **argv, const std::string &project_path
             auto embedder = reinterpret_cast<Embedder *>(user_data);
             auto window = embedder->windowForId(config->view_id);
             Q_ASSERT(window); // TODO: Create it and actually assert if it existed already
+
+            if (auto target = window->offscreenTarget()) {
+                backing_store_out->struct_size = sizeof(FlutterBackingStore);
+                backing_store_out->type = kFlutterBackingStoreTypeOpenGL;
+                backing_store_out->user_data = window;
+                backing_store_out->open_gl.type = kFlutterOpenGLTargetTypeFramebuffer;
+                backing_store_out->open_gl.framebuffer = {
+                    .target = GL_RGBA8,
+                    .name = target->framebuffer(QSize(int(config->size.width), int(config->size.height))),
+                    .user_data = nullptr,
+                    .destruction_callback = [](void *) {},
+                };
+                return true;
+            }
 
             FlutterOpenGLSurface glSurface = {};
             glSurface.struct_size = sizeof(FlutterOpenGLSurface);
@@ -400,6 +422,13 @@ void Embedder::createGLContexts()
     m_glContext = new QOpenGLContext();
     m_glContext->setFormat(surfaceFormat());
     m_glContext->setObjectName("m_glContext");
+    if (isOffscreen()) {
+        // The one QtQuick shares with
+        auto shareContext = QOpenGLContext::globalShareContext();
+        if (!shareContext)
+            qFatal("Feature::Offscreen needs Qt::AA_ShareOpenGLContexts");
+        m_glContext->setShareContext(shareContext);
+    }
     if (!m_glContext->create())
         qFatal("Could not create opengl context");
 
@@ -499,7 +528,7 @@ FlutterWindow *Embedder::addWindow()
 
             // re-thread
             QMetaObject::invokeMethod(window, [window] {
-                if (!(window->m_embedder.m_features & Feature::Embedded))
+                if (!(window->m_embedder.m_features & (Features(Feature::Embedded) | Feature::Offscreen)))
                     window->show();
             });
 
@@ -631,6 +660,28 @@ void Embedder::destroyWindow(FlutterWindow *window)
     delete window;
 }
 
+void Embedder::destroyOffscreenTarget(std::unique_ptr<OffscreenTarget> target)
+{
+    // Without an engine, what's left goes away with the GL context
+    if (!m_flutterEngine)
+        return;
+
+    struct Task
+    {
+        std::unique_ptr<OffscreenTarget> target;
+        QOpenGLContext *context;
+        QOffscreenSurface *surface;
+    };
+    auto task = new Task { std::move(target), m_glContext, m_fallbackSurface };
+    const auto result = FlutterEnginePostRenderThreadTask(m_flutterEngine, [](void *data) {
+        const std::unique_ptr<Task> task(reinterpret_cast<Task *>(data));
+        task->context->makeCurrent(task->surface);
+        task->target.reset();
+    }, task);
+    if (result != kSuccess)
+        delete task;
+}
+
 void Embedder::shutdown()
 {
     FlutterEngineShutdown(m_flutterEngine);
@@ -645,14 +696,11 @@ void Embedder::updateLifecycleState()
         return;
 
     const bool visible = std::any_of(m_windows.cbegin(), m_windows.cend(), [](auto w) {
-        return w->visibility() != QWindow::Hidden && w->visibility() != QWindow::Minimized;
-    });
-    const bool focused = std::any_of(m_windows.cbegin(), m_windows.cend(), [](auto w) {
-        return w == QGuiApplication::focusWindow();
+        return w->isViewShown();
     });
 
     const QByteArray state = !visible ? "AppLifecycleState.hidden"
-        : focused                     ? "AppLifecycleState.resumed"
+        : isFocused()                 ? "AppLifecycleState.resumed"
                                       : "AppLifecycleState.inactive";
     if (state == m_lifecycleState)
         return;
@@ -708,6 +756,18 @@ void Embedder::dumpGLInfo(bool printExtensions)
 bool Embedder::isMultiWindowMode() const
 {
     return m_features & Feature::MultiWindow;
+}
+
+bool Embedder::isOffscreen() const
+{
+    return m_features & Feature::Offscreen;
+}
+
+bool Embedder::isFocused() const
+{
+    return std::any_of(m_windows.cbegin(), m_windows.cend(), [](auto w) {
+        return w->isViewFocused();
+    });
 }
 
 bool Embedder::isGLES() const

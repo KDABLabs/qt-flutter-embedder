@@ -41,7 +41,7 @@ FlutterWidget::FlutterWidget(FlutterWindow &window, QWidget *parent)
         if (!focused || focused == m_container)
             m_container->setFocus();
         else
-            m_flutterWindow->sendViewFocus(kUnfocused); // Otherwise the app shows a cursor
+            m_flutterWindow->refuseFocus();
     });
 
     // QWindowContainer crashes if it outlives its window and is then reparented or loses its top-level

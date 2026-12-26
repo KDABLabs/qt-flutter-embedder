@@ -21,7 +21,7 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_INCLUDE_CURRENT_DIRS ON)
 
-find_package(Qt6 6.12 NO_MODULE REQUIRED COMPONENTS Widgets OpenGL GuiPrivate)
+find_package(Qt6 6.12 NO_MODULE REQUIRED COMPONENTS Widgets OpenGL GuiPrivate Quick)
 
 if(MSVC)
   # Windows is not tested, this probably doesn't work
@@ -87,7 +87,7 @@ target_include_directories(
          3rdparty/flutter/engine/src/flutter/..)
 
 add_library(qtembedder_core STATIC src/Embedder.cpp src/FlutterWindow.cpp src/FlutterWidget.cpp src/TextInput.cpp src/PointerInput.cpp src/QuitHandler.cpp
-                                   src/PlatformChannel.cpp
+                                   src/PlatformChannel.cpp src/OffscreenTarget.cpp
                                    src/3rdparty/flutter/glfw_shell.cpp
                                    src/3rdparty/flutter/key_mapping.cpp)
 
@@ -100,8 +100,12 @@ if(NOT APPLE)
   target_link_libraries(qtembedder_core PUBLIC EGL)
 endif()
 
+# Separate, so that QWidget applications don't need QtQuick
+add_library(qtembedder_quick STATIC src/FlutterItem.cpp)
+target_link_libraries(qtembedder_quick PUBLIC qtembedder_core Qt6::Quick)
+
 add_executable(qtembedder main.cpp)
-target_link_libraries(qtembedder qtembedder_core)
+target_link_libraries(qtembedder qtembedder_core qtembedder_quick)
 
 target_compile_definitions(qtembedder
                            PRIVATE FLUTTER_ICUDTL_DIR="${CMAKE_BINARY_DIR}")

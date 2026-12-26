@@ -14,6 +14,7 @@ Can be used to launch a 100% flutter app or to integrate flutter into an existin
 - OpenGL (with a patched flutter engine)
 - QWindow
 - QWidget
+- QtQuick
 - Platform Channels (Dart calling C++)
 
 ## To-do
@@ -21,7 +22,6 @@ Can be used to launch a 100% flutter app or to integrate flutter into an existin
 - Platform Channels (C++ calling Dart)
 - Plugin registration
 - Vulkan / Metal / D3D
-- Integrate into QtQuick
 
 ## Instructions
 
@@ -45,6 +45,30 @@ mainWindow.setCentralWidget(new FlutterWidget(embedder.mainWindow()));
 See the setup `main.cpp` does before creating the `Embedder`, and add `-w` to the command above to see it running.
 
 By default Tab wraps around inside Flutter. To let it continue to the next QWidget, use `traversalEdgeBehavior: TraversalEdgeBehavior.leaveFlutterView` in your `MaterialPageRoute`.
+
+## Embedding in a QtQuick UI
+
+```cpp
+QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
+Embedder embedder(Embedder::Feature::Offscreen);
+embedder.runFlutter(argc, argv, projectPath, icuPath);
+
+FlutterItem::registerQmlType();
+engine.setInitialProperties({ { "flutterView", QVariant::fromValue(&embedder.mainWindow()) } });
+```
+
+```qml
+import KDAB.Flutter
+
+FlutterItem {
+    anchors.fill: parent
+    flutterWindow: root.flutterView
+}
+```
+
+Link to `qtembedder_quick`. It needs the same setup as QWidget, and Tab works the same way. Add `-q` instead of `-w` to see it running.
+
+Flutter is rendered to a texture, so the item can be overlapped, clipped, transformed or translucent.
 
 ## Troubleshooting
 

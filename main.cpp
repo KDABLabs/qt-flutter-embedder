@@ -10,6 +10,7 @@
 */
 
 #include "src/Embedder.h"
+#include "src/FlutterItem.h"
 #include "src/FlutterWidget.h"
 #include "src/FlutterWindow.h"
 
@@ -22,6 +23,8 @@
 #include <QDockWidget>
 #include <QLineEdit>
 #include <QMainWindow>
+#include <QQmlApplicationEngine>
+#include <QQuickWindow>
 #include <QToolBar>
 
 #include <string>
@@ -104,9 +107,11 @@ int main(int argc, char **argv)
     QCommandLineOption useImpellerOpt = { { "i", "enable-impeller" }, "Enable Impeller rendering backend" };
 
     QCommandLineOption useWidgetsOpt = { { "w", "widgets" }, "Show Flutter inside a QWidget UI" };
+    QCommandLineOption useQuickOpt = { { "q", "quick" }, "Show Flutter inside a QtQuick UI" };
 
     parser.addOption(enableMultiWindowOpt);
     parser.addOption(useWidgetsOpt);
+    parser.addOption(useQuickOpt);
     parser.addOption(useGLESopt);
     parser.addOption(useGLopt);
     parser.addOption(useVulkanOpt);
@@ -129,6 +134,9 @@ int main(int argc, char **argv)
 
     if (parser.isSet(useWidgetsOpt))
         features |= Embedder::Feature::Embedded;
+
+    if (parser.isSet(useQuickOpt))
+        features |= Embedder::Feature::Offscreen;
 
     if (parser.isSet(useGLESopt))
         features |= Embedder::Feature::GLES;
@@ -192,6 +200,46 @@ int main(int argc, char **argv)
         }
         mainWindow.resize(1200, 800);
         mainWindow.show();
+    }
+
+    QQmlApplicationEngine qmlEngine;
+    if (parser.isSet(useQuickOpt)) {
+        QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
+        FlutterItem::registerQmlType();
+        qmlEngine.setInitialProperties({ { "mainView", QVariant::fromValue(&embedder.mainWindow()) },
+                                         { "secondView", QVariant::fromValue(secondWindow) } });
+        qmlEngine.loadData(R"(
+            import QtQuick
+            import KDAB.Flutter
+
+            Window {
+                id: root
+                required property var mainView
+                required property var secondView
+                width: 1200; height: 800; visible: true
+
+                Rectangle {
+                    width: parent.width; height: 40; color: "#41cd52"
+                    TextInput { anchors.centerIn: parent; text: "A QML TextInput"; activeFocusOnTab: true }
+                }
+                FlutterItem {
+                    y: 40; width: parent.width; height: parent.height - 40
+                    flutterWindow: root.mainView
+                }
+                FlutterItem {
+                    x: 100; y: 200; width: 300; height: 300
+                    visible: root.secondView !== null
+                    flutterWindow: root.secondView
+                    opacity: 0.7
+                    NumberAnimation on rotation { from: 0; to: 360; duration: 10000; loops: Animation.Infinite }
+                }
+                Rectangle {
+                    anchors { bottom: parent.bottom; left: parent.left; margins: 40 }
+                    width: 260; height: 80; radius: 20; color: "#a041cd52"
+                    Text { anchors.centerIn: parent; text: "QML on top of Flutter" }
+                }
+            }
+        )");
     }
     return QApplication::exec();
 }
