@@ -21,6 +21,8 @@
 
 #include <embedder.h>
 
+#include "NativeWindow.h"
+
 class QInputMethodEvent;
 class QOpenGLContext;
 
@@ -58,6 +60,7 @@ public:
     bool isViewShown() const;
     bool isViewFocused() const;
     void setViewCursor(Qt::CursorShape);
+    QtEmbedderWindowPosition mapToNativeWindow(QPointF viewPosition) const;
 
 Q_SIGNALS:
     /// Tab or backtab was pressed in the last or first Flutter widget. Only happens in routes using

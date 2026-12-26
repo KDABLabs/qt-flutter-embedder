@@ -20,6 +20,7 @@
 
 #include <embedder.h>
 #include "3rdparty/flutter/glfw_shell.h"
+#include "NativeWindow.h"
 
 class QOpenGLContext;
 class QSurfaceFormat;
@@ -118,6 +119,7 @@ public:
     std::shared_ptr<TextureRegistry> textureRegistry() const;
 
 private:
+    friend QtEmbedderWindowPosition(::QtEmbedderMapToNativeWindow)(int64_t, int64_t, double, double);
     friend class FlutterWindow;
     friend class PointerInput;
     friend class QuitHandler;

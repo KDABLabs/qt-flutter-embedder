@@ -136,6 +136,15 @@ bool FlutterWindow::isViewFocused() const
     return QGuiApplication::focusWindow() == this;
 }
 
+QtEmbedderWindowPosition FlutterWindow::mapToNativeWindow(QPointF viewPosition) const
+{
+    if (!isViewShown())
+        return {};
+    if (m_host)
+        return m_host->mapToNativeWindow(viewPosition);
+    return { int64_t(winId()), viewPosition.x(), viewPosition.y() };
+}
+
 void FlutterWindow::setViewCursor(Qt::CursorShape shape)
 {
     if (m_host)
