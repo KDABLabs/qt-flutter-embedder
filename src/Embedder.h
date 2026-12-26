@@ -46,6 +46,7 @@ struct FlutterDesktopTextureRegistrar;
 
 namespace KDAB {
 class FlutterWindow;
+class InputQueue;
 class OffscreenTarget;
 class PlatformChannel;
 class PointerInput;
@@ -155,6 +156,7 @@ private:
     std::shared_ptr<TextureRegistry> m_textureRegistry;
     std::unique_ptr<FlutterDesktopTextureRegistrar> m_desktopTextureRegistrar;
     std::unique_ptr<flutter::TextureRegistrar> m_textureRegistrar;
+    std::unique_ptr<InputQueue> m_inputQueue;
     std::unique_ptr<TextInput> m_textInput;
     std::unique_ptr<PointerInput> m_pointerInput;
     std::unique_ptr<PlatformChannel> m_platformChannel;

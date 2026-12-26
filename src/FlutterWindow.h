@@ -13,10 +13,10 @@
 
 #include <QHash>
 #include <QMutex>
-#include <QQueue>
 #include <QSet>
 #include <QWindow>
 
+#include <functional>
 #include <memory>
 
 #include <embedder.h>
@@ -29,6 +29,7 @@ class QOpenGLContext;
 namespace KDAB {
 class Embedder;
 class OffscreenTarget;
+class PointerInput;
 class ViewHost;
 class FlutterWindow : public QWindow
 {
@@ -143,7 +144,9 @@ private:
     };
 
     void enqueueInput(const PendingInput &);
-    void sendPendingInput();
+    void sendInput(const PendingInput &);
+    void enqueuePointerInput(std::function<void(PointerInput &)> send);
+    void enqueueMouseEvent(const QMouseEvent &);
     void onKeyReply(const PendingInput &, bool handled);
     /// Gives Qt a key that Flutter didn't use
     void returnKey(const PendingInput &);
@@ -157,9 +160,7 @@ private:
     bool m_canSwap = false; // Whether the frame started on the current surface
     QHash<quint64, quint64> m_pressedKeys; // physical to logical
     QSet<quint64> m_returnedKeys; // physical, the ones whose press went to the parent
-    QQueue<PendingInput> m_pendingInput;
     bool m_overrodeShortcut = false;
-    bool m_waitingForKeyReply = false;
     Qt::FocusReason m_nextFocusReason = Qt::NoFocusReason;
 };
 }

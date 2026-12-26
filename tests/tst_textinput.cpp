@@ -106,6 +106,17 @@ private Q_SLOTS:
         QCOMPARE(text(Field::Single), "a");
     }
 
+    // INPUT-001
+    // INPUT-008
+    void clickingAnotherFieldWhileTyping()
+    {
+        focus(Field::Single);
+        for (const auto &key : { s_a, s_b, s_a, s_b })
+            type(key);
+        ButtonApp::click(window(), ButtonApp::fieldCenter(window(), Field::Multiline));
+        QTRY_COMPARE_WITH_TIMEOUT(text(Field::Single), "abab", 1000);
+    }
+
     // INPUT-008
     void preeditAndCommit()
     {
@@ -310,9 +321,6 @@ private:
     {
         QInputMethodEvent ev(preedit, attributes);
         ev.setCommitString(commit);
-
-        // Deliver the keys sent before it
-        QWindowSystemInterface::sendWindowSystemEvents(QEventLoop::AllEvents);
         QCoreApplication::sendEvent(&window(), &ev);
     }
 

@@ -11,6 +11,7 @@
 
 #include "Embedder.h"
 #include "FlutterWindow.h"
+#include "InputQueue.h"
 #include "OffscreenTarget.h"
 #include "PlatformChannel.h"
 #include "PointerInput.h"
@@ -78,6 +79,7 @@ Embedder::Embedder(Features features)
     m_textureRegistry = std::make_shared<TextureRegistry>();
     m_desktopTextureRegistrar = std::make_unique<FlutterDesktopTextureRegistrar>(m_textureRegistry);
     m_textureRegistrar = std::make_unique<flutter::TextureRegistrarImpl>(m_desktopTextureRegistrar.get());
+    m_inputQueue = std::make_unique<InputQueue>();
     m_textInput = std::make_unique<TextInput>(*this);
     m_pointerInput = std::make_unique<PointerInput>(*this);
     m_platformChannel = std::make_unique<PlatformChannel>(*this);
@@ -700,6 +702,7 @@ void Embedder::shutdown()
     m_flutterEngine = nullptr;
     m_state.flutter_engine = nullptr;
     m_textureRegistry->setEngine(nullptr);
+    m_inputQueue->clear();
 }
 
 /// It's one state for all windows
