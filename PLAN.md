@@ -22,6 +22,7 @@ Features are tracked in [TRACEABILITY.md](TRACEABILITY.md).
 - [ ] A key can stay pressed in Flutter if its secondary window closes meanwhile (not reproduced)
 - [ ] The pointer tests depend on the evaluation order of arguments, GCC swaps x and y (`ButtonApp::run`)
 - [x] Mouse events overtake keys that wait for the reply to the previous one, so a quick Ctrl+Shift click can arrive as a Shift click, and what was typed right before clicking another text field goes there
+- [ ] Closing a window while Flutter is busy can crash, then or in a later frame that only updates a texture: the engine still draws the view after removing it
 
 # issues
 
@@ -32,3 +33,6 @@ Features are tracked in [TRACEABILITY.md](TRACEABILITY.md).
   `kFlutterOpenGLTargetTypeSurface` backing stores for it
   ([flutter#151670](https://github.com/flutter/flutter/issues/151670)). It does support
   `kFlutterOpenGLTargetTypeFramebuffer`, so we could render to an FBO and blit it to the window.
+- The engine can draw a view after calling `remove_view_callback`, which should be the last use: if two
+  frames are queued, `Rasterizer::Draw` posts the task for the second one after the task that removes the
+  view. The view is then drawn again whenever only a texture changes (`Rasterizer::DrawLastLayerTrees`).

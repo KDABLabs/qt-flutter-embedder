@@ -62,6 +62,11 @@ class _ButtonAppState extends State<ButtonApp> with WidgetsBindingObserver {
       return 'null';
     }
 
+    if (call.method == 'waitForFrame') {
+      await WidgetsBinding.instance.endOfFrame;
+      return 'null';
+    }
+
     if (call.method == 'mapToNativeWindow') {
       final [_, args as String] = call.arguments as List<Object?>;
       final [view as int, x as num, y as num] =

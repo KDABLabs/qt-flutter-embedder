@@ -25,6 +25,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonValue>
+#include <QSemaphore>
 #include <QSet>
 #include <QTest>
 #include <QTimer>
@@ -207,11 +208,11 @@ public:
     }
 
     /// Like invoke(), but waits for the result. Returns QJsonValue::Undefined if there's none.
-    QJsonValue invokeAndWait(const std::string &channelName, const QString &method, const QJsonValue &args = {})
+    QJsonValue invokeAndWait(const std::string &channelName, const QString &method, const QJsonValue &args = {}, int timeout = 5000)
     {
         auto result = std::make_shared<QJsonValue>(QJsonValue::Undefined);
         invoke(channelName, method, args, [result](const QJsonValue &value) { *result = value; });
-        (void)QTest::qWaitFor([&] { return !result->isUndefined(); });
+        (void)QTest::qWaitFor([&] { return !result->isUndefined(); }, timeout);
         return *result;
     }
 
@@ -219,6 +220,49 @@ public:
     void requestTextFocus()
     {
         invokeAndWait("focusTextField", {});
+    }
+
+    /// Waits until the framework built a frame, which isn't necessarily shown yet
+    void waitForFrame(int timeout = 5000)
+    {
+        invokeAndWait("waitForFrame", {}, {}, timeout);
+    }
+
+    /// Calls the function while the raster thread is busy and has two frames waiting
+    void withQueuedFrames(const std::function<void()> &function)
+    {
+        waitForFrame();
+        waitForRasterThread();
+
+        QSemaphore semaphore;
+        FlutterEnginePostRenderThreadTask(m_embedder->engine(), [](void *semaphore) {
+            static_cast<QSemaphore *>(semaphore)->acquire();
+        }, &semaphore);
+        waitForFrame();
+        waitForFrame(500); // It never comes if another one was already waiting
+        function();
+        invokeAndWait("mapToNativeWindow", {}, QJsonArray { 0, 0, 0 }); // So that it reached the UI thread
+        semaphore.release();
+        waitForRasterThread();
+    }
+
+    /// The engine does this if only a texture changed. The texture doesn't have to exist.
+    void redrawLastFrames()
+    {
+        for (int i = 0; i < 10; ++i) {
+            FlutterEngineMarkExternalTextureFrameAvailable(m_embedder->engine(), 1);
+            QTest::qWait(20);
+        }
+    }
+
+    void waitForRasterThread()
+    {
+        QSemaphore semaphore;
+        FlutterEnginePostRenderThreadTask(m_embedder->engine(), [](void *semaphore) {
+            static_cast<QSemaphore *>(semaphore)->release();
+        }, &semaphore);
+        while (!semaphore.tryAcquire())
+            QTest::qWait(10);
     }
 
     /// Makes Dart call QtEmbedderMapToNativeWindow(). Returns the window, x and y.
