@@ -101,6 +101,11 @@ if(NOT APPLE)
   target_link_libraries(qtembedder_core PUBLIC EGL)
 endif()
 
+if(UNIX AND NOT APPLE)
+  # Dart looks it up in the executable
+  target_link_options(qtembedder_core INTERFACE "LINKER:--export-dynamic-symbol=QtEmbedderMapToNativeWindow")
+endif()
+
 # Separate, so that QWidget applications don't need QtQuick
 add_library(qtembedder_quick STATIC src/FlutterItem.cpp)
 target_link_libraries(qtembedder_quick PUBLIC qtembedder_core Qt6::Quick)

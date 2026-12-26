@@ -305,6 +305,13 @@ void FlutterItem::setViewCursor(Qt::CursorShape shape)
     setCursor(shape);
 }
 
+QtEmbedderWindowPosition FlutterItem::mapToNativeWindow(QPointF viewPosition) const
+{
+    const qreal ratio = pixelRatio();
+    const QPointF pos = mapToScene(viewPosition / ratio) * ratio;
+    return { int64_t(window()->winId()), pos.x(), pos.y() };
+}
+
 void FlutterItem::returnKey(QKeyEvent &ev)
 {
     for (QQuickItem *item = parentItem(); item; item = item->parentItem()) {

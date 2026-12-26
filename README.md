@@ -86,6 +86,19 @@ Texture(textureId: id) // texture.id(), sent through a platform channel
 
 It only shows pixels: there's no input, and Flutter stretches the texture to the size of the widget.
 
+## Finding the native window from Dart
+
+`QtEmbedderMapToNativeWindow()` tells Dart code where a view is, also inside a QWidget or QtQuick UI. Use it for example to test an app with mouse events that go through the X server. See `src/NativeWindow.h`.
+
+## Packages with native code
+
+The libraries of packages with a Dart build hook aren't found by themselves yet, add them to the loader's path:
+
+```bash
+flutter build bundle --debug --target-platform=linux-x64
+LD_LIBRARY_PATH=build/flutter_assets/native_assets/linux qtembedder -e .
+```
+
 ## Troubleshooting
 
 - On Archlinux, use the gcc14 presets, gcc15 is not supported yet.

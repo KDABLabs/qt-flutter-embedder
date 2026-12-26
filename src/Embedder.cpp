@@ -27,6 +27,7 @@
 #include <QOffscreenSurface>
 #include <QPointer>
 #include <QScopedValueRollback>
+#include <QSemaphore>
 #include <QTimer>
 
 #include <iostream>
@@ -406,7 +407,8 @@ bool Embedder::runFlutter(int argc, char **argv, const std::string &project_path
         .dart_entrypoint_argc = argc,
         .dart_entrypoint_argv = argv,
         .channel_update_callback = channelUpdateCallback,
-        .view_focus_change_request_callback = viewFocusCallback
+        .view_focus_change_request_callback = viewFocusCallback,
+        .engine_id = reinterpret_cast<int64_t>(this)
     };
 
     FlutterEngineResult result =
@@ -799,4 +801,31 @@ flutter::TextureRegistrar *Embedder::textureRegistrar() const
 flutter::BinaryMessenger *Embedder::binaryMessenger() const
 {
     return m_state.binaryMessenger;
+}
+
+QtEmbedderWindowPosition QtEmbedderMapToNativeWindow(int64_t engineId, int64_t viewId, double x, double y)
+{
+    struct Call
+    {
+        QSemaphore done;
+        QtEmbedderWindowPosition position = {};
+    };
+
+    const auto embedder = reinterpret_cast<Embedder *>(engineId);
+    const auto call = std::make_shared<Call>();
+    const auto map = [embedder, call, viewId, x, y] {
+        if (const auto window = embedder->windowForId(viewId))
+            call->position = window->mapToNativeWindow({ x, y });
+        call->done.release();
+    };
+
+    if (QThread::isMainThread())
+        map();
+    else
+        QMetaObject::invokeMethod(&embedder->m_taskContext, map, Qt::QueuedConnection);
+
+    // Without a limit it would hang if the main thread is in FlutterEngineShutdown(), which waits for Dart's
+    if (!call->done.tryAcquire(1, std::chrono::seconds(1)))
+        return {};
+    return call->position;
 }

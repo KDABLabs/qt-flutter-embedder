@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ffi';
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
@@ -9,6 +10,20 @@ const _channel = MethodChannel('qtembedder.kdab.com/buttonTest');
 
 // Shown on the right if set
 final _textureId = ValueNotifier<int?>(null);
+
+final class _WindowPosition extends Struct {
+  @Int64()
+  external int window;
+  @Double()
+  external double x;
+  @Double()
+  external double y;
+}
+
+final _mapToNativeWindow = DynamicLibrary.process().lookupFunction<
+    _WindowPosition Function(Int64, Int64, Double, Double),
+    _WindowPosition Function(
+        int, int, double, double)>('QtEmbedderMapToNativeWindow');
 
 void main() => runWidget(const ButtonApp());
 
@@ -45,6 +60,15 @@ class _ButtonAppState extends State<ButtonApp> with WidgetsBindingObserver {
               null)
           .requestFocus();
       return 'null';
+    }
+
+    if (call.method == 'mapToNativeWindow') {
+      final [_, args as String] = call.arguments as List<Object?>;
+      final [view as int, x as num, y as num] =
+          jsonDecode(args) as List<Object?>;
+      final at = _mapToNativeWindow(ui.PlatformDispatcher.instance.engineId!,
+          view, x.toDouble(), y.toDouble());
+      return jsonEncode([at.window, at.x, at.y]);
     }
 
     if (call.method == 'showTexture') {

@@ -78,6 +78,7 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | API-007 | Install rules and a public CMake target | todo | - | - |
 | API-008 | Destroying `Embedder` shuts down the engine | done | - | `tests/tst_shutdown.cpp` |
 | API-009 | Several `Embedder`s in one process | done | - | `tests/tst_shutdown.cpp` |
+| API-010 | Dart finds the native window of a view | done | `QtEmbedderMapToNativeWindow()`, called through `dart:ffi` | `tests/tst_nativewindow.cpp` |
 
 ## Build, platforms and CI
 
@@ -93,3 +94,4 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | INFRA-008 | Test tags and this file agree | done | - | `tests/check_traceability.py` |
 | INFRA-009 | Tests check rendered pixels | done | - | `tests/tst_image.cpp` |
 | INFRA-010 | `download_engine.sh` finds any release, not just the newest ones | done | - | `tests/test_download_engine.sh` |
+| INFRA-011 | Native assets (packages with a Dart build hook) | partial | `flutter build bundle --target-platform=linux-x64` builds them, but they're only found with `build/flutter_assets/native_assets/linux` in `LD_LIBRARY_PATH` | - |

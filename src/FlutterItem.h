@@ -66,6 +66,7 @@ private:
     bool isShown() const override;
     bool isFocused() const override;
     void setViewCursor(Qt::CursorShape) override;
+    QtEmbedderWindowPosition mapToNativeWindow(QPointF viewPosition) const override;
     void returnKey(QKeyEvent &) override;
     void viewTaken() override;
 

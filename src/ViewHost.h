@@ -11,10 +11,13 @@
 
 #pragma once
 
+#include "NativeWindow.h"
+
 #include <Qt>
 #include <QtTypes>
 
 class QKeyEvent;
+class QPointF;
 
 namespace KDAB {
 
@@ -28,6 +31,7 @@ public:
     virtual bool isShown() const = 0;
     virtual bool isFocused() const = 0;
     virtual void setViewCursor(Qt::CursorShape) = 0;
+    virtual QtEmbedderWindowPosition mapToNativeWindow(QPointF viewPosition) const = 0;
 
     /// Flutter didn't use this key
     virtual void returnKey(QKeyEvent &) = 0;

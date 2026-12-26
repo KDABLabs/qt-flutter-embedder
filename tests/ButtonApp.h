@@ -220,6 +220,12 @@ public:
         invokeAndWait("focusTextField", {});
     }
 
+    /// Makes Dart call QtEmbedderMapToNativeWindow(). Returns the window, x and y.
+    QJsonValue mapToNativeWindow(FlutterViewId view, QPointF pos)
+    {
+        return invokeAndWait("mapToNativeWindow", {}, QJsonArray { qint64(view), pos.x(), pos.y() });
+    }
+
     /// Shows an external texture in a 64x64 square on the right, in all views
     void showTexture(int64_t id)
     {
