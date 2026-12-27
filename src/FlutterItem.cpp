@@ -11,6 +11,7 @@
 
 #include "FlutterItem.h"
 #include "OffscreenTarget.h"
+#include "ViewHost.h"
 
 #include <QCursor>
 #include <QKeyEvent>
@@ -34,8 +35,65 @@ struct FrameNode : public QSGSimpleTextureNode
 };
 }
 
+struct FlutterItem::Host : public ViewHost
+{
+    explicit Host(FlutterItem &item)
+        : item(item)
+    {
+    }
+
+    qreal pixelRatio() const override
+    {
+        return item.window() ? item.window()->effectiveDevicePixelRatio() : qGuiApp->devicePixelRatio();
+    }
+
+    bool isShown() const override
+    {
+        const auto window = item.window();
+        return item.isVisible() && window && window->visibility() != QWindow::Hidden && window->visibility() != QWindow::Minimized;
+    }
+
+    bool isFocused() const override
+    {
+        return item.hasActiveFocus();
+    }
+
+    void setViewCursor(Qt::CursorShape shape) override
+    {
+        item.setCursor(shape);
+    }
+
+    QtEmbedderWindowPosition mapToNativeWindow(QPointF viewPosition) const override
+    {
+        const qreal ratio = pixelRatio();
+        const QPointF pos = item.mapToScene(viewPosition / ratio) * ratio;
+        return { int64_t(item.window()->winId()), pos.x(), pos.y() };
+    }
+
+    void returnKey(QKeyEvent &ev) override
+    {
+        for (QQuickItem *parent = item.parentItem(); parent; parent = parent->parentItem()) {
+            ev.accept();
+            QCoreApplication::sendEvent(parent, &ev);
+            if (ev.isAccepted())
+                return;
+        }
+    }
+
+    void viewTaken() override
+    {
+        item.m_flutterWindow->disconnect(&item);
+        item.m_flutterWindow = nullptr;
+        item.update();
+        Q_EMIT item.flutterWindowChanged();
+    }
+
+    FlutterItem &item;
+};
+
 FlutterItem::FlutterItem(QQuickItem *parent)
     : QQuickItem(parent)
+    , m_host(std::make_unique<Host>(*this))
 {
     setFlag(ItemHasContents);
     setFlag(ItemAcceptsInputMethod);
@@ -80,7 +138,7 @@ void FlutterItem::setFlutterWindow(FlutterWindow *flutterWindow)
 
     m_flutterWindow = flutterWindow;
     if (flutterWindow) {
-        flutterWindow->setHost(this);
+        flutterWindow->setHost(m_host.get());
         connect(flutterWindow, &FlutterWindow::frameReady, this, &QQuickItem::update);
         connect(flutterWindow, &FlutterWindow::focusRequested, this, &FlutterItem::handleFocusRequest);
         connect(flutterWindow, &FlutterWindow::focusLeft, this, &FlutterItem::handleFocusLeft);
@@ -95,14 +153,6 @@ void FlutterItem::setFlutterWindow(FlutterWindow *flutterWindow)
         }
     }
 
-    update();
-    Q_EMIT flutterWindowChanged();
-}
-
-void FlutterItem::viewTaken()
-{
-    m_flutterWindow->disconnect(this);
-    m_flutterWindow = nullptr;
     update();
     Q_EMIT flutterWindowChanged();
 }
@@ -281,45 +331,8 @@ QSGNode *FlutterItem::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *)
     }
 
     // The frame can still have the previous size. Not scaling it, as text would look distorted while resizing.
-    node->setRect(QRectF(QPointF(), QSizeF(frame->size) / pixelRatio()));
+    node->setRect(QRectF(QPointF(), QSizeF(frame->size) / m_host->pixelRatio()));
     return node;
-}
-
-qreal FlutterItem::pixelRatio() const
-{
-    return window() ? window()->effectiveDevicePixelRatio() : qGuiApp->devicePixelRatio();
-}
-
-bool FlutterItem::isShown() const
-{
-    return isVisible() && window() && window()->visibility() != QWindow::Hidden && window()->visibility() != QWindow::Minimized;
-}
-
-bool FlutterItem::isFocused() const
-{
-    return hasActiveFocus();
-}
-
-void FlutterItem::setViewCursor(Qt::CursorShape shape)
-{
-    setCursor(shape);
-}
-
-QtEmbedderWindowPosition FlutterItem::mapToNativeWindow(QPointF viewPosition) const
-{
-    const qreal ratio = pixelRatio();
-    const QPointF pos = mapToScene(viewPosition / ratio) * ratio;
-    return { int64_t(window()->winId()), pos.x(), pos.y() };
-}
-
-void FlutterItem::returnKey(QKeyEvent &ev)
-{
-    for (QQuickItem *item = parentItem(); item; item = item->parentItem()) {
-        ev.accept();
-        QCoreApplication::sendEvent(item, &ev);
-        if (ev.isAccepted())
-            return;
-    }
 }
 
 void FlutterItem::handleFocusRequest()
