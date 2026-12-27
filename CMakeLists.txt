@@ -6,7 +6,10 @@
 # commercial licensing options.
 
 cmake_minimum_required(VERSION 3.21)
-project(qtwidgets_basic)
+project(QtFlutterEmbedder)
+
+include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
 
 option(DEVELOPER_BUILD "Enable DEVELOPER_BUILD (tests, helper code, etc)" OFF)
 option(USE_PREBUILT_ENGINE "Uses the engine in engine_binaries/ instead of building it (requires running download_engine.sh)" ON)
@@ -77,14 +80,22 @@ add_library(
   3rdparty/flutter/engine/src/flutter/shell/platform/common/client_wrapper/engine_method_result.cc
   3rdparty/flutter/engine/src/flutter/shell/platform/common/incoming_message_dispatcher.cc)
 
+set(FLUTTER_PLATFORM_DIR "${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/flutter/engine/src/flutter/shell/platform")
+set(INSTALL_HEADERS_DIR "${CMAKE_INSTALL_INCLUDEDIR}/qt-flutter-embedder")
+
 target_include_directories(
   flutter_common_client_wrapper
-  PUBLIC 3rdparty/flutter/engine/src/flutter/shell/platform/common/public
-         3rdparty/flutter/engine/src/flutter/shell/platform/embedder/
-         3rdparty/flutter/engine/src/flutter/shell/platform/common
-         3rdparty/flutter/engine/src/flutter/shell/platform/common/client_wrapper
-         3rdparty/flutter/engine/src/flutter/shell/platform/common/client_wrapper/include/
-         3rdparty/flutter/engine/src/flutter/..)
+  PUBLIC "$<BUILD_INTERFACE:${FLUTTER_PLATFORM_DIR}/common/public>"
+         "$<BUILD_INTERFACE:${FLUTTER_PLATFORM_DIR}/embedder>"
+         "$<BUILD_INTERFACE:${FLUTTER_PLATFORM_DIR}/common>"
+         "$<BUILD_INTERFACE:${FLUTTER_PLATFORM_DIR}/common/client_wrapper>"
+         "$<BUILD_INTERFACE:${FLUTTER_PLATFORM_DIR}/common/client_wrapper/include>"
+         "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/flutter/engine/src>"
+         "$<INSTALL_INTERFACE:${INSTALL_HEADERS_DIR}>")
+
+# Imported targets can't be exported, so the installed one is created by cmake/QtFlutterEmbedderConfig.cmake.in
+add_library(KDAB::FlutterEngine SHARED IMPORTED)
+set_target_properties(KDAB::FlutterEngine PROPERTIES IMPORTED_LOCATION "${FLUTTER_ENGINE_LIBRARY}")
 
 add_library(qtembedder_core STATIC src/Embedder.cpp src/FlutterWindow.cpp src/FlutterWidget.cpp src/TextInput.cpp src/PointerInput.cpp src/InputQueue.cpp src/QuitHandler.cpp
                                    src/PlatformChannel.cpp src/OffscreenTarget.cpp
@@ -92,10 +103,14 @@ add_library(qtembedder_core STATIC src/Embedder.cpp src/FlutterWindow.cpp src/Fl
                                    src/3rdparty/flutter/glfw_shell.cpp
                                    src/3rdparty/flutter/key_mapping.cpp)
 
-target_include_directories(qtembedder_core PUBLIC src)
+add_library(KDAB::QtFlutterEmbedder ALIAS qtembedder_core)
+set_target_properties(qtembedder_core PROPERTIES EXPORT_NAME QtFlutterEmbedder)
+
+target_include_directories(qtembedder_core PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>")
 target_link_libraries(
-  qtembedder_core PUBLIC Qt6::Widgets Qt6::OpenGL Qt6::GuiPrivate
-                         ${FLUTTER_ENGINE_LIBRARY} flutter_common_client_wrapper)
+  qtembedder_core
+  PUBLIC Qt6::Widgets Qt6::OpenGL KDAB::FlutterEngine flutter_common_client_wrapper
+  PRIVATE Qt6::GuiPrivate)
 
 if(NOT APPLE)
   target_link_libraries(qtembedder_core PUBLIC EGL)
@@ -108,6 +123,8 @@ endif()
 
 # Separate, so that QWidget applications don't need QtQuick
 add_library(qtembedder_quick STATIC src/FlutterItem.cpp)
+add_library(KDAB::QtFlutterEmbedderQuick ALIAS qtembedder_quick)
+set_target_properties(qtembedder_quick PROPERTIES EXPORT_NAME QtFlutterEmbedderQuick)
 target_link_libraries(qtembedder_quick PUBLIC qtembedder_core Qt6::Quick)
 
 add_executable(qtembedder main.cpp)
@@ -149,6 +166,34 @@ add_custom_target(
 )
 
 add_dependencies(qtembedder flutter_precache)
+
+set(INSTALL_CMAKE_DIR "${CMAKE_INSTALL_LIBDIR}/cmake/QtFlutterEmbedder")
+set(INSTALL_DATA_DIR "${CMAKE_INSTALL_DATADIR}/qt-flutter-embedder")
+get_filename_component(ENGINE_LIBRARY_NAME "${FLUTTER_ENGINE_LIBRARY}" NAME)
+
+install(TARGETS qtembedder_core flutter_common_client_wrapper EXPORT QtFlutterEmbedderTargets
+        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+install(TARGETS qtembedder_quick EXPORT QtFlutterEmbedderQuickTargets
+        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+install(PROGRAMS "${FLUTTER_ENGINE_LIBRARY}" DESTINATION ${CMAKE_INSTALL_LIBDIR})
+install(FILES ${ICUDTL} DESTINATION ${INSTALL_DATA_DIR})
+
+install(FILES src/Embedder.h src/ExternalTexture.h src/FlutterItem.h src/FlutterWidget.h
+              src/FlutterWindow.h src/NativeWindow.h
+        DESTINATION ${INSTALL_HEADERS_DIR}/QtFlutterEmbedder)
+install(FILES "${FLUTTER_PLATFORM_DIR}/embedder/embedder.h" DESTINATION ${INSTALL_HEADERS_DIR})
+install(DIRECTORY "${FLUTTER_PLATFORM_DIR}/common/public/"
+                  "${FLUTTER_PLATFORM_DIR}/common/client_wrapper/include/"
+        DESTINATION ${INSTALL_HEADERS_DIR} FILES_MATCHING PATTERN "*.h"
+        PATTERN "*plugin_regist*" EXCLUDE) # Not supported yet
+
+install(EXPORT QtFlutterEmbedderTargets NAMESPACE KDAB:: DESTINATION ${INSTALL_CMAKE_DIR})
+install(EXPORT QtFlutterEmbedderQuickTargets NAMESPACE KDAB:: DESTINATION ${INSTALL_CMAKE_DIR})
+configure_package_config_file(
+  cmake/QtFlutterEmbedderConfig.cmake.in "${CMAKE_CURRENT_BINARY_DIR}/QtFlutterEmbedderConfig.cmake"
+  INSTALL_DESTINATION ${INSTALL_CMAKE_DIR}
+  PATH_VARS CMAKE_INSTALL_LIBDIR INSTALL_DATA_DIR)
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/QtFlutterEmbedderConfig.cmake" DESTINATION ${INSTALL_CMAKE_DIR})
 
 if(DEVELOPER_BUILD AND NOT QT_EMBEDDER_AOT)
   enable_testing()

@@ -1,0 +1,36 @@
+# This file is part of qt-flutter-embedder.
+#
+# SPDX-FileCopyrightText: 2026 Klarälvdalens Datakonsult AB, a KDAB Group
+# company <info@kdab.com> Author: Sérgio Martins <sergio.martins@kdab.com>
+# SPDX-License-Identifier: GPL-3.0-only Contact KDAB at <info@kdab.com> for
+# commercial licensing options.
+
+@PACKAGE_INIT@
+
+# Before finding Qt, which overwrites PACKAGE_PREFIX_DIR with CMake < 3.30
+set_and_check(_QtFlutterEmbedder_engine "@PACKAGE_CMAKE_INSTALL_LIBDIR@/@ENGINE_LIBRARY_NAME@")
+# The file that Embedder::runFlutter() needs
+set_and_check(QtFlutterEmbedder_ICUDTL "@PACKAGE_INSTALL_DATA_DIR@/icudtl.dat")
+
+include(CMakeFindDependencyMacro)
+
+# EXACT, as the libraries use Qt's private API. Qt's warning is only for projects using it themselves.
+set(_QtFlutterEmbedder_no_warning ${QT_NO_PRIVATE_MODULE_WARNING})
+set(QT_NO_PRIVATE_MODULE_WARNING ON)
+find_dependency(Qt6 @Qt6_VERSION@ EXACT COMPONENTS Widgets OpenGL GuiPrivate)
+set(QT_NO_PRIVATE_MODULE_WARNING ${_QtFlutterEmbedder_no_warning})
+
+if(NOT TARGET KDAB::FlutterEngine)
+  add_library(KDAB::FlutterEngine SHARED IMPORTED)
+  set_target_properties(KDAB::FlutterEngine PROPERTIES IMPORTED_LOCATION "${_QtFlutterEmbedder_engine}")
+endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/QtFlutterEmbedderTargets.cmake")
+
+if("Quick" IN_LIST QtFlutterEmbedder_FIND_COMPONENTS)
+  find_dependency(Qt6 @Qt6_VERSION@ EXACT COMPONENTS Quick)
+  include("${CMAKE_CURRENT_LIST_DIR}/QtFlutterEmbedderQuickTargets.cmake")
+  set(QtFlutterEmbedder_Quick_FOUND ON)
+endif()
+
+check_required_components(QtFlutterEmbedder)

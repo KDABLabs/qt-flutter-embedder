@@ -35,6 +35,30 @@ cmake --build build-dev
 ./build-dev/qtembedder -m -e examples/default_counter_app
 ```
 
+## Using it in your project
+
+```bash
+cmake --install build-dev --prefix /path/to/embedder
+```
+
+```cmake
+find_package(QtFlutterEmbedder REQUIRED) # Add "COMPONENTS Quick" for QtQuick
+target_link_libraries(myapp KDAB::QtFlutterEmbedder) # or KDAB::QtFlutterEmbedderQuick
+
+# What your app needs to ship. The path of icudtl.dat is passed to Embedder::runFlutter()
+install(IMPORTED_RUNTIME_ARTIFACTS KDAB::FlutterEngine)
+install(FILES "${QtFlutterEmbedder_ICUDTL}" DESTINATION share/myapp)
+```
+
+```cpp
+#include <QtFlutterEmbedder/Embedder.h>
+#include <flutter/method_channel.h> // Flutter's C++ API, for platform channels
+```
+
+The `dev` preset installs the debug engine, and `rel` the one for `flutter build linux --release`. Use a different prefix for each.
+
+Your app has to use the same Qt version as the embedder, which uses Qt's private API.
+
 ## Embedding in a QWidget UI
 
 ```cpp
@@ -67,7 +91,7 @@ FlutterItem {
 }
 ```
 
-Link to `qtembedder_quick`. It needs the same setup as QWidget, and Tab works the same way. Add `-q` instead of `-w` to see it running.
+Link to `KDAB::QtFlutterEmbedderQuick`. It needs the same setup as QWidget, and Tab works the same way. Add `-q` instead of `-w` to see it running.
 
 Flutter is rendered to a texture, so the item can be overlapped, clipped, transformed or translucent.
 
