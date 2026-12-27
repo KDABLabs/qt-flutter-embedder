@@ -44,7 +44,7 @@ endif()
 # With SEPARATE_UI_THREAD it's also run without merged threads
 function(add_button_app_test name)
   cmake_parse_arguments(PARSE_ARGV 1 arg "SEPARATE_UI_THREAD" "" "")
-  add_executable(${name} ${name}.cpp)
+  add_executable(${name} ${name}.cpp SanitizerOptions.cpp)
   target_link_libraries(${name} qtembedder_core Qt6::GuiPrivate Qt6::Test)
   target_compile_definitions(
     ${name} PRIVATE BUTTON_APP_DIR="${BUTTON_APP_DIR}"
@@ -74,6 +74,8 @@ add_button_app_test(tst_viewfocus SEPARATE_UI_THREAD)
 add_button_app_test(tst_lifecycle)
 add_button_app_test(tst_widget)
 add_button_app_test(tst_quit)
+# It uses QGuiApplication, but QtTest casts qApp to QApplication
+target_compile_options(tst_quit PRIVATE -fno-sanitize=vptr)
 add_button_app_test(tst_texture)
 add_button_app_test(tst_quick)
 target_link_libraries(tst_quick qtembedder_quick)
@@ -85,8 +87,8 @@ find_package(X11 REQUIRED)
 target_sources(tst_platform PRIVATE XBell.cpp)
 target_link_libraries(tst_platform X11::X11)
 
-# The consumer isn't built with ASan's flags, which the instrumented libraries need
-if(XVFB_RUN_EXE AND NOT ENABLE_ASAN)
+# The consumer isn't built with the sanitizers' flags, which the instrumented libraries need
+if(XVFB_RUN_EXE AND NOT ENABLE_ASAN AND NOT ENABLE_TSAN)
   add_test(
     NAME test_install
     COMMAND

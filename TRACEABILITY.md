@@ -90,8 +90,8 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | INFRA-003 | Windows | todo | - | - |
 | INFRA-004 | macOS | todo | - | - |
 | INFRA-005 | `flutter run` and `flutter build` through a CLI tool extension ([flutter#25377](https://github.com/flutter/flutter/issues/25377)) | todo | - | - |
-| INFRA-006 | CI builds the `dev` and `rel` presets | done | - | - |
-| INFRA-007 | CI runs ctest | done | Only with the `dev` preset | - |
+| INFRA-006 | CI builds the `dev`, `dev-asan`, `dev-tsan` and `rel` presets | done | - | - |
+| INFRA-007 | CI runs ctest, also with ASan, UBSan and TSan | done | Not with the `rel` preset | - |
 | INFRA-008 | Test tags and this file agree | done | - | `tests/check_traceability.py` |
 | INFRA-009 | Tests check rendered pixels | done | - | `tests/tst_image.cpp` |
 | INFRA-010 | `download_engine.sh` finds any release, not just the newest ones | done | - | `tests/test_download_engine.sh` |
