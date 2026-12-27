@@ -60,6 +60,13 @@
       "inherits": ["base-gcc14", "dev-asan"]
     },
     {
+      "name": "dev-tsan",
+      "inherits": "dev",
+      "cacheVariables": {
+        "ENABLE_TSAN": "ON"
+      }
+    },
+    {
       "name": "tidy",
       "inherits": "dev",
       "cacheVariables": {

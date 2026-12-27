@@ -13,6 +13,8 @@ include(CMakePackageConfigHelpers)
 
 option(DEVELOPER_BUILD "Enable DEVELOPER_BUILD (tests, helper code, etc)" OFF)
 option(USE_PREBUILT_ENGINE "Uses the engine in engine_binaries/ instead of building it (requires running download_engine.sh)" ON)
+option(ENABLE_ASAN "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+option(ENABLE_TSAN "Build with ThreadSanitizer" OFF)
 
 if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/flutter/README.md")
   message(FATAL_ERROR "Missing required Flutter submodule. Please run: git submodule update --init")
@@ -67,8 +69,13 @@ if(NOT EXISTS ${FLUTTER_ENGINE_LIBRARY})
 endif()
 
 if(ENABLE_ASAN)
-  add_compile_options(-fsanitize=address -fsanitize=undefined)
+  add_compile_options(-fsanitize=address -fsanitize=undefined -fno-sanitize-recover=undefined)
   add_link_options(-fsanitize=address -fsanitize=undefined)
+endif()
+
+if(ENABLE_TSAN)
+  add_compile_options(-fsanitize=thread)
+  add_link_options(-fsanitize=thread)
 endif()
 
 add_library(

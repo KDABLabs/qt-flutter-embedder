@@ -17,6 +17,8 @@ jobs:
           - ubuntu-24.04
         preset:
           - dev
+          - dev-asan
+          - dev-tsan
           - rel
 
     steps:
@@ -55,9 +57,10 @@ jobs:
         run: cmake --build ./build-${{ matrix.preset }}
 
       - name: Run tests
-        if: matrix.preset == 'dev'
-        run: ctest --test-dir build-dev --output-on-failure --no-tests=error -j2
+        if: startsWith(matrix.preset, 'dev')
+        run: ctest --test-dir build-${{ matrix.preset }} --output-on-failure --no-tests=error -j2
 
       - name: Build example
+        if: matrix.preset == 'dev' || matrix.preset == 'rel'
         run: |
           ./build_example.sh
