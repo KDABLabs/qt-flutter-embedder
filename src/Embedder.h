@@ -30,7 +30,7 @@ class BinaryMessenger;
 class TextureRegistrar;
 }
 
-struct FlutterDesktopEngineState;
+struct FlutterDesktopMessenger;
 struct FlutterDesktopTextureRegistrar;
 
 namespace KDAB {
@@ -149,6 +149,8 @@ private:
     FlutterViewId m_nextWindowId = 0; // Flutter always renders to view 0
     QMutex m_windowsMutex; // Held by the raster thread while it uses a window, and by the main thread to change m_windows
 
+    std::shared_ptr<FlutterDesktopMessenger> m_messenger;
+    std::unique_ptr<flutter::BinaryMessenger> m_binaryMessenger;
     std::shared_ptr<TextureRegistry> m_textureRegistry;
     std::unique_ptr<FlutterDesktopTextureRegistrar> m_desktopTextureRegistrar;
     std::unique_ptr<flutter::TextureRegistrar> m_textureRegistrar;
@@ -164,6 +166,5 @@ private:
     QObject m_taskContext; // Drops the pending engine tasks when destroyed
 
     Features m_features = {};
-    std::unique_ptr<FlutterDesktopEngineState> m_state;
 };
 }
