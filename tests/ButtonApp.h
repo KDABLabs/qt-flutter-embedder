@@ -129,7 +129,8 @@ public:
                 QList<double> values;
                 for (const auto &value : std::get<flutter::EncodableList>(args[2]))
                     values << std::get<double>(value);
-                const QPointF pos(values.takeFirst(), values.takeFirst());
+                const double x = values.takeFirst();
+                const QPointF pos(x, values.takeFirst());
                 m_pointers << Pointer { QString::fromStdString(std::get<std::string>(args[0])), args[1].LongValue(), pos, values };
                 result->Success();
                 return;
