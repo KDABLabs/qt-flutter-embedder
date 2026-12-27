@@ -9,9 +9,15 @@
   Contact KDAB at <info@kdab.com> for commercial licensing options.
 */
 
+#include "3rdparty/flutter/glfw_shell.h"
 #include "ButtonApp.h"
 
 using namespace KDAB;
+
+struct KDAB::TestAccess
+{
+    static FlutterDesktopMessengerRef messenger(const Embedder &embedder) { return embedder.m_state->messenger.get(); }
+};
 
 class TestShutdown : public QObject
 {
@@ -44,6 +50,38 @@ private Q_SLOTS:
 
         // Tasks the engine had posted must not run anymore
         QTest::qWait(100);
+    }
+
+    // API-008
+    void replyingToDartAfterShutdown()
+    {
+        auto app = std::make_unique<ButtonApp>();
+        QVERIFY(app->run({}));
+        QTRY_VERIFY_WITH_TIMEOUT(app->isReady(0), 30000);
+
+        QList<flutter::BinaryReply> replies;
+        const char channel[] = "flutter/mousecursor";
+        app->embedder().binaryMessenger()->SetMessageHandler(channel, [&replies](const uint8_t *, size_t, const flutter::BinaryReply &reply) {
+            replies << reply;
+        });
+        app->invoke(channel, "first", {});
+        app->invoke(channel, "second", {});
+        QTRY_COMPARE_GE(replies.size(), 2);
+
+        const std::shared_ptr<FlutterDesktopMessenger> messenger(
+            FlutterDesktopMessengerAddRef(TestAccess::messenger(app->embedder())), &FlutterDesktopMessengerRelease);
+        QVERIFY(FlutterDesktopMessengerIsAvailable(messenger.get()));
+
+        app->embedder().mainWindow().close();
+        QTRY_VERIFY(!app->embedder().engine());
+        QEXPECT_FAIL("", "It's still available", Continue);
+        QVERIFY(!FlutterDesktopMessengerIsAvailable(messenger.get()));
+        replies[0](nullptr, 0);
+
+        app.reset();
+        QEXPECT_FAIL("", "The reply would use the destroyed Embedder", Abort);
+        QVERIFY(!FlutterDesktopMessengerIsAvailable(messenger.get()));
+        replies[1](nullptr, 0);
     }
 
     // API-009
