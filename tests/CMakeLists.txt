@@ -41,7 +41,7 @@ endif()
 
 function(add_button_app_test name)
   add_executable(${name} ${name}.cpp)
-  target_link_libraries(${name} qtembedder_core Qt6::Test)
+  target_link_libraries(${name} qtembedder_core Qt6::GuiPrivate Qt6::Test)
   target_compile_definitions(
     ${name} PRIVATE BUTTON_APP_DIR="${BUTTON_APP_DIR}"
                     FLUTTER_ICUDTL="${CMAKE_BINARY_DIR}/icudtl.dat")
@@ -75,3 +75,16 @@ add_button_app_test(tst_platform)
 find_package(X11 REQUIRED)
 target_sources(tst_platform PRIVATE XBell.cpp)
 target_link_libraries(tst_platform X11::X11)
+
+# The consumer isn't built with ASan's flags, which the instrumented libraries need
+if(XVFB_RUN_EXE AND NOT ENABLE_ASAN)
+  add_test(
+    NAME test_install
+    COMMAND
+      "${XVFB_RUN_EXE}" -a "${CMAKE_CURRENT_SOURCE_DIR}/test_install.sh" "${CMAKE_BINARY_DIR}"
+      "${BUTTON_APP_DIR}" -G "${CMAKE_GENERATOR}" "-DQt6_DIR=${Qt6_DIR}"
+      "-DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}")
+  set_tests_properties(
+    test_install PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=xcb;QT_XCB_GL_INTEGRATION=xcb_egl"
+                            TIMEOUT 120)
+endif()

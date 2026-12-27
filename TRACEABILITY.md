@@ -75,7 +75,7 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | API-004 | Platform views | todo | - | - |
 | API-005 | QWidget integration | done | `FlutterWidget`. Tab only leaves Flutter in routes using `TraversalEdgeBehavior.leaveFlutterView`. Flutter can't take the focus from other widgets, call `setFocus()` on the `FlutterWidget` for that. Only tested on X11 | `tests/tst_widget.cpp` |
 | API-006 | QtQuick integration | partial | `FlutterItem`, needs OpenGL. Costs one texture copy per frame. Missing: pinch and rotate gestures, touch other than as a mouse, drag and drop. Only tested on X11 | `tests/tst_quick.cpp` |
-| API-007 | Install rules and a public CMake target | todo | - | - |
+| API-007 | Install rules and a public CMake target | done | `find_package(QtFlutterEmbedder)`. Not usable through `add_subdirectory()` | `tests/test_install.sh` |
 | API-008 | Destroying `Embedder` shuts down the engine | done | - | `tests/tst_shutdown.cpp` |
 | API-009 | Several `Embedder`s in one process | done | - | `tests/tst_shutdown.cpp` |
 | API-010 | Dart finds the native window of a view | done | `QtEmbedderMapToNativeWindow()`, called through `dart:ffi` | `tests/tst_nativewindow.cpp` |
