@@ -24,6 +24,7 @@ Features are tracked in [TRACEABILITY.md](TRACEABILITY.md).
 - [x] Mouse events overtake keys that wait for the reply to the previous one, so a quick Ctrl+Shift click can arrive as a Shift click, and what was typed right before clicking another text field goes there
 - [x] Closing a window while Flutter is busy can crash, then or in a later frame that only updates a texture: the engine still draws the view after removing it
 - [x] Engine tasks can run up to 1 ms too early, or 5% if they're due in 2 seconds or more. The engine aborts if it's a frame's
+- [x] Closing the last window while a platform channel handler runs an event loop, for example for a dialog, shuts down the engine from one of its own tasks
 
 # issues
 

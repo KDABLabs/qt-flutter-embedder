@@ -97,7 +97,6 @@ private Q_SLOTS:
         ButtonApp::click(window, ButtonApp::center(window));
 
         QTRY_VERIFY(closed);
-        QEXPECT_FAIL("", "The engine is shut down from one of its tasks", Continue);
         QVERIFY(hadEngine);
         QTRY_VERIFY(!app.embedder().engine());
     }

@@ -129,6 +129,7 @@ private:
     void releaseWindow(FlutterWindow &);
     void destroyWindow(FlutterWindow *);
     void destroyOffscreenTarget(std::unique_ptr<OffscreenTarget>);
+    void runTask(const FlutterTask &);
     void shutdown();
     void updateLifecycleState();
     void createGLContexts();
@@ -154,6 +155,8 @@ private:
     QByteArray m_lifecycleState;
     QList<std::function<void(bool)>> m_exitCallbacks;
     bool m_closeConfirmed = false;
+    int m_runningTasks = 0; // More than one if a platform channel handler runs an event loop
+    bool m_shutdownPending = false; // The engine can't be shut down from one of its tasks
     QObject m_taskContext; // Drops the pending engine tasks when destroyed
 
     Features m_features = {};
