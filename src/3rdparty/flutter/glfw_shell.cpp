@@ -27,7 +27,7 @@ void FlutterDesktopMessengerUnlock(FlutterDesktopMessengerRef messenger)
 
 bool FlutterDesktopMessengerIsAvailable(FlutterDesktopMessengerRef messenger)
 {
-    return messenger->GetEngine() != nullptr;
+    return messenger->GetEngine() && messenger->GetEngine()->flutter_engine;
 }
 
 void FlutterDesktopMessengerSendResponse(
