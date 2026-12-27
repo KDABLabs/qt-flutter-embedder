@@ -61,7 +61,7 @@
     },
     {
       "name": "dev-tsan",
-      "inherits": "dev",
+      "inherits": ["base-gcc", "dev"],
       "cacheVariables": {
         "ENABLE_TSAN": "ON"
       }

@@ -7,7 +7,8 @@
 
 #include <cstdlib>
 
-// Used with ENABLE_TSAN. Qt, Flutter's engine and Mesa aren't instrumented, so it doesn't see how they synchronize.
+// Used with ENABLE_TSAN, needs a Qt built with TSan.
+// Flutter's engine and Mesa aren't instrumented, so it doesn't see how they synchronize.
 
 // On Linux ignore_noninstrumented_modules also hides races in the memcpy() and free() calls of our own code
 extern "C" const char *__tsan_default_options()
@@ -15,11 +16,11 @@ extern "C" const char *__tsan_default_options()
     return "ignore_noninstrumented_modules=1 report_thread_leaks=0";
 }
 
-// Calls queued to the main thread
+// Both are inside Qt
 extern "C" const char *__tsan_default_suppressions()
 {
-    return "race:QtEmbedderMapToNativeWindow\n"
-           "race:QtPrivate::QCallableObject<void (KDAB::FlutterWindow::*)()\n";
+    return "race_top:QQuickWindowQmlImpl::~QQuickWindowQmlImpl\n"
+           "deadlock:QOpenGLContextGroupPrivate::deletePendingResources\n";
 }
 
 // Used with ENABLE_ASAN. The default check runs after Mesa was unloaded, and reports everything it still had as leaked.
