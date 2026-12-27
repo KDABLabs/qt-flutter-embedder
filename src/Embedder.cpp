@@ -36,7 +36,9 @@
 #include <filesystem>
 #include <utility>
 
-#ifdef QT_EMBEDDER_LINKS_TO_GL
+#ifdef Q_OS_LINUX
+// TODO: Don't link to GL directly
+#define QT_EMBEDDER_LINKS_TO_GL
 #include <EGL/egl.h>
 #include <GLES3/gl3.h>
 #endif

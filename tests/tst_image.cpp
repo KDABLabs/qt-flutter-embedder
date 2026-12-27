@@ -18,6 +18,12 @@
 using namespace KDAB;
 using Feature = Embedder::Feature;
 
+struct KDAB::TestAccess
+{
+    static QOpenGLContext *glContext(const Embedder &embedder) { return embedder.glContext(); }
+    static QOpenGLContext *textureGlContext(const Embedder &embedder) { return embedder.textureGlContext(); }
+};
+
 class TestImage : public QObject
 {
     Q_OBJECT
@@ -48,12 +54,12 @@ private Q_SLOTS:
         QVERIFY(app.run(features));
         QTRY_VERIFY_WITH_TIMEOUT(app.isReady(0), 30000);
 
-        QCOMPARE(app.embedder().glContext()->isOpenGLES(), gles);
+        QCOMPARE(TestAccess::glContext(app.embedder())->isOpenGLES(), gles);
 
         QImage red(32, 32, QImage::Format_RGB32);
         red.fill(Qt::red);
         QTRY_COMPARE(grabImage(app.embedder().mainWindow()), red);
-        QVERIFY(app.embedder().textureGlContext());
+        QVERIFY(TestAccess::textureGlContext(app.embedder()));
     }
 
 private:
