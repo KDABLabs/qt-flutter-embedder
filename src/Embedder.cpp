@@ -388,13 +388,11 @@ bool Embedder::runFlutter(int argc, char **argv, const std::string &project_path
                                                uint64_t nanos,
                                                void *user_data) {
         const uint64_t cur = FlutterEngineGetCurrentTime();
-        const uint64_t deltaNanos = nanos > cur ? (nanos - cur) : 0;
-
-        std::chrono::milliseconds duration(deltaNanos / 1000000);
+        const std::chrono::nanoseconds delay(nanos > cur ? (nanos - cur) : 0);
         auto embedder = reinterpret_cast<Embedder *>(user_data);
 
-        // Schedule for the main thread:
-        QTimer::singleShot(duration, &embedder->m_taskContext, [embedder, task] {
+        // Schedule for the main thread. The engine can abort if a task runs too early, which coarse timers do.
+        QTimer::singleShot(delay, Qt::PreciseTimer, &embedder->m_taskContext, [embedder, task] {
             if (!embedder->engine())
                 return;
 
