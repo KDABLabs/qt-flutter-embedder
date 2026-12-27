@@ -86,6 +86,9 @@ public:
 
     std::function<void(KDAB::Embedder &)> beforeRun;
 
+    /// Called while Dart waits for the reply to its platform message
+    std::function<void()> onClicked;
+
     bool run(KDAB::Embedder::Features features)
     {
         m_embedder = std::make_unique<KDAB::Embedder>(features);
@@ -167,9 +170,11 @@ public:
             const int64_t arg = call.arguments()->LongValue();
             if (call.method_name() == "ready")
                 m_ready.insert(arg);
-            else if (call.method_name() == "clicked")
+            else if (call.method_name() == "clicked") {
                 ++m_clicks[arg];
-            else if (call.method_name() == "pointerDown") {
+                if (onClicked)
+                    onClicked();
+            } else if (call.method_name() == "pointerDown") {
                 m_lastPointerDown = std::chrono::microseconds(arg);
                 m_keysBeforePointerDown = int(m_keys.size());
             } else if (call.method_name() == "buttons")

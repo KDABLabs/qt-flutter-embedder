@@ -78,6 +78,30 @@ private Q_SLOTS:
         QTRY_VERIFY(!m_app.embedder().engine());
     }
 
+    // WIN-005
+    void closingInsideAPlatformMessage()
+    {
+        ButtonApp app;
+        QVERIFY(app.run({}));
+        QTRY_VERIFY_WITH_TIMEOUT(app.isReady(0), 30000);
+        FlutterWindow &window = app.embedder().mainWindow();
+
+        // Like a handler that shows a dialog
+        bool closed = false;
+        bool hadEngine = false;
+        app.onClicked = [&] {
+            window.close();
+            closed = QTest::qWaitFor([&window] { return !window.isVisible(); });
+            hadEngine = app.embedder().engine();
+        };
+        ButtonApp::click(window, ButtonApp::center(window));
+
+        QTRY_VERIFY(closed);
+        QEXPECT_FAIL("", "The engine is shut down from one of its tasks", Continue);
+        QVERIFY(hadEngine);
+        QTRY_VERIFY(!app.embedder().engine());
+    }
+
 private:
     FlutterWindow *addWindow()
     {
