@@ -27,7 +27,7 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | INPUT-004 | Scroll wheel and trackpad, with pinch and rotation | done | On X11 trackpads scroll like a wheel, as Qt has no phases there. Not tested with a real trackpad | `tests/tst_pointer.cpp` |
 | INPUT-005 | Pointer enter and leave | done | - | `tests/tst_pointer.cpp` |
 | INPUT-006 | Touch and stylus | todo | - | - |
-| INPUT-007 | Keyboard | done | Only has key tables for Linux | `tests/tst_keyboard.cpp`, `tests/tst_pointer.cpp`, `tests/tst_viewfocus.cpp` |
+| INPUT-007 | Keyboard | done | Only has key tables for Linux | `tests/tst_keyboard.cpp`, `tests/tst_pointer.cpp`, `tests/tst_viewfocus.cpp`, `tests/check_key_mapping.py` |
 | INPUT-008 | Text input and IME (`flutter/textinput`) | done | Real input methods are INPUT-012 to INPUT-014 | `tests/tst_textinput.cpp` |
 | INPUT-009 | Double click | done | - | `tests/tst_buttonclick.cpp` |
 | INPUT-010 | Pointer timestamps use the engine clock | done | `FlutterEngineGetCurrentTime` | `tests/tst_buttonclick.cpp` |

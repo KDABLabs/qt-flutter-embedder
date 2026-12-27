@@ -15,6 +15,8 @@ set_tests_properties(tst_surfaceformat PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=o
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_test(NAME check_traceability COMMAND Python3::Interpreter
                                          "${CMAKE_CURRENT_SOURCE_DIR}/check_traceability.py")
+add_test(NAME check_key_mapping COMMAND Python3::Interpreter
+                                        "${CMAKE_CURRENT_SOURCE_DIR}/check_key_mapping.py")
 
 add_test(NAME test_download_engine COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/test_download_engine.sh")
 
