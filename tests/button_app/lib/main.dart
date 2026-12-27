@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io' show sleep;
@@ -8,6 +9,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 const _channel = MethodChannel('qtembedder.kdab.com/buttonTest');
+
+// For tst_channels
+const _callsChannel = MethodChannel('qtembedder.kdab.com/calls');
+const _eventsChannel = EventChannel('qtembedder.kdab.com/events');
 
 // Shown on the right if set
 final _textureId = ValueNotifier<int?>(null);
@@ -42,6 +47,7 @@ class _ButtonAppState extends State<ButtonApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_reportKey);
     _channel.setMethodCallHandler(_forward);
+    _callsChannel.setMethodCallHandler(_handleCall);
     _reportLifecycle(WidgetsBinding.instance.lifecycleState);
   }
 
@@ -51,6 +57,43 @@ class _ButtonAppState extends State<ButtonApp> with WidgetsBindingObserver {
 
   void _reportLifecycle(AppLifecycleState? state) =>
       _channel.invokeMethod<void>('lifecycle', '${state?.name}');
+
+  StreamSubscription<Object?>? _events;
+
+  void _reportEvent(String event) =>
+      _channel.invokeMethod<void>('event', event);
+
+  Future<Object?> _handleCall(MethodCall call) async {
+    switch (call.method) {
+      case 'echo':
+        return call.arguments;
+      case 'platformException':
+        throw PlatformException(
+            code: 'CODE', message: 'message', details: call.arguments);
+      case 'otherException':
+        throw const FormatException('message');
+      case 'reportEvent':
+        _reportEvent(call.arguments as String);
+        return null;
+      case 'addHandler':
+        MethodChannel(call.arguments as String)
+            .setMethodCallHandler(_handleCall);
+        return null;
+      case 'neverReplies':
+        return Completer<Object?>().future;
+      case 'listen':
+        _events = _eventsChannel.receiveBroadcastStream(call.arguments).listen(
+            (event) => _reportEvent('$event'),
+            onError: (Object e) => _reportEvent('$e'),
+            onDone: () => _reportEvent('done'));
+        return null;
+      case 'cancel':
+        await _events?.cancel();
+        return null;
+      default:
+        throw MissingPluginException();
+    }
+  }
 
   // Calls the platform channels on behalf of the test
   Future<Object?> _forward(MethodCall call) async {

@@ -16,11 +16,10 @@ Can be used to launch a 100% flutter app or to integrate flutter into an existin
 - QWidget
 - QtQuick
 - External textures
-- Platform Channels (Dart calling C++)
+- Platform channels
 
 ## To-do
 
-- Platform Channels (C++ calling Dart)
 - Plugin registration
 - Vulkan / Metal / D3D
 
@@ -94,6 +93,52 @@ FlutterItem {
 Link to `KDAB::QtFlutterEmbedderQuick`. It needs the same setup as QWidget, and Tab works the same way. Add `-q` instead of `-w` to see it running.
 
 Flutter is rendered to a texture, so the item can be overlapped, clipped, transformed or translucent.
+
+## Platform channels
+
+They work like in Flutter's C++ API for Windows, through `Embedder::binaryMessenger()`:
+
+```cpp
+#include <flutter/method_channel.h>
+#include <flutter/method_result_functions.h>
+#include <flutter/standard_method_codec.h>
+
+flutter::MethodChannel<> channel(embedder.binaryMessenger(), "myapp/files",
+                                 &flutter::StandardMethodCodec::GetInstance());
+
+// Dart calls C++
+channel.SetMethodCallHandler([](const flutter::MethodCall<> &call, std::unique_ptr<flutter::MethodResult<>> result) {
+    if (call.method_name() == "homePath")
+        result->Success(flutter::EncodableValue(QDir::homePath().toStdString()));
+    else
+        result->NotImplemented();
+});
+
+// C++ calls Dart. The reply is optional.
+channel.InvokeMethod("open", std::make_unique<flutter::EncodableValue>("notes.txt"),
+                     std::make_unique<flutter::MethodResultFunctions<>>(
+                         [](const flutter::EncodableValue *result) { qDebug() << "Opened"; },
+                         [](const std::string &code, const std::string &message, const flutter::EncodableValue *details) {
+                             qWarning() << message.c_str();
+                         },
+                         [] { qWarning() << "Dart has no such method"; }));
+```
+
+```dart
+const channel = MethodChannel('myapp/files');
+channel.setMethodCallHandler((call) async => switch (call.method) {
+      'open' => openFile(call.arguments as String),
+      _ => throw MissingPluginException(),
+    });
+final home = await channel.invokeMethod<String>('homePath');
+```
+
+- Only call Dart from Qt's main thread, event sinks included, and after `runFlutter()`
+- Until Dart sets its handler only the last call waits for it, the previous ones get "not implemented". Use `channel.Resize()` to keep more.
+- If the engine shuts down before Dart replies, none of the functions is called or destroyed
+- Handlers stay after the channel is destroyed. If yours uses `this`, remove it in the destructor with `channel.SetMethodCallHandler(nullptr)`.
+- Don't use channels or event sinks after the `Embedder` is destroyed. To destroy it from a handler or a reply, queue that with `Qt::QueuedConnection`.
+- Use `flutter::EventChannel` to send Dart a stream of events
 
 ## Threads
 

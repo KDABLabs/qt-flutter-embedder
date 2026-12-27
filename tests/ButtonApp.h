@@ -166,6 +166,12 @@ public:
                 return;
             }
 
+            if (call.method_name() == "event") {
+                m_events << QString::fromStdString(std::get<std::string>(*call.arguments()));
+                result->Success();
+                return;
+            }
+
             if (call.method_name() == "exitRequested") {
                 ++m_exitRequests;
                 result->Success(flutter::EncodableValue(m_allowExit));
@@ -314,6 +320,17 @@ public:
     void resetLifecycle()
     {
         m_lifecycle.clear();
+    }
+
+    /// What Dart got from the event channel
+    QStringList events() const
+    {
+        return m_events;
+    }
+
+    void resetEvents()
+    {
+        m_events.clear();
     }
 
     /// How many times the app was asked if it can exit
@@ -487,6 +504,7 @@ private:
     double m_scrollOffset = 0;
     QStringList m_viewFocus;
     QStringList m_lifecycle;
+    QStringList m_events;
     int m_exitRequests = 0;
     bool m_allowExit = true;
 };
