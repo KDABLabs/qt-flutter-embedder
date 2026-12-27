@@ -18,6 +18,7 @@
 #include "QuitHandler.h"
 #include "TextInput.h"
 #include "TextureRegistry.h"
+#include "3rdparty/flutter/glfw_shell.h"
 
 #include <QOpenGLContext>
 #include <QGuiApplication>
@@ -69,6 +70,7 @@ static bool isAOT()
 
 Embedder::Embedder(Features features)
     : m_features(features)
+    , m_state(std::make_unique<FlutterDesktopEngineState>())
 {
     auto window = new FlutterWindow(*this);
     window->resize(1000, 1000);
@@ -77,15 +79,15 @@ Embedder::Embedder(Features features)
     m_mainWindow = window;
     m_windows << window;
 
-    m_state.messenger = FlutterDesktopMessengerReferenceOwner(
+    m_state->messenger = FlutterDesktopMessengerReferenceOwner(
         FlutterDesktopMessengerAddRef(new FlutterDesktopMessenger()),
         &FlutterDesktopMessengerRelease);
 
-    m_state.messenger->SetEngine(&m_state);
-    m_state.message_dispatcher = std::make_unique<flutter::IncomingMessageDispatcher>(
-        m_state.messenger.get());
+    m_state->messenger->SetEngine(m_state.get());
+    m_state->message_dispatcher = std::make_unique<flutter::IncomingMessageDispatcher>(
+        m_state->messenger.get());
 
-    m_state.binaryMessenger = new flutter::BinaryMessengerImpl(m_state.messenger.get());
+    m_state->binaryMessenger = new flutter::BinaryMessengerImpl(m_state->messenger.get());
     m_textureRegistry = std::make_shared<TextureRegistry>();
     m_desktopTextureRegistrar = std::make_unique<FlutterDesktopTextureRegistrar>(m_textureRegistry);
     m_textureRegistrar = std::make_unique<flutter::TextureRegistrarImpl>(m_desktopTextureRegistrar.get());
@@ -354,7 +356,7 @@ bool Embedder::runFlutter(int argc, char **argv, const std::string &project_path
         Q_UNUSED(embedder);
 
         FlutterDesktopMessage dmessage = ConvertToDesktopMessage(*message);
-        embedder->m_state.message_dispatcher->HandleMessage(dmessage, [] { }, [] { });
+        embedder->m_state->message_dispatcher->HandleMessage(dmessage, [] { }, [] { });
     };
 
     FlutterChannelUpdateCallback channelUpdateCallback = [](const FlutterChannelUpdate * /* channel update */,
@@ -430,7 +432,7 @@ bool Embedder::runFlutter(int argc, char **argv, const std::string &project_path
         FlutterEngineRun(FLUTTER_ENGINE_VERSION, &config,
                          &args, this, &m_flutterEngine);
 
-    m_state.flutter_engine = m_flutterEngine;
+    m_state->flutter_engine = m_flutterEngine;
 
 
     if (result != kSuccess) {
@@ -714,7 +716,7 @@ void Embedder::shutdown()
 {
     FlutterEngineShutdown(m_flutterEngine);
     m_flutterEngine = nullptr;
-    m_state.flutter_engine = nullptr;
+    m_state->flutter_engine = nullptr;
     m_textureRegistry->setEngine(nullptr);
     m_inputQueue->clear();
 }
@@ -816,7 +818,7 @@ flutter::TextureRegistrar *Embedder::textureRegistrar() const
 
 flutter::BinaryMessenger *Embedder::binaryMessenger() const
 {
-    return m_state.binaryMessenger;
+    return m_state->binaryMessenger;
 }
 
 QtEmbedderWindowPosition QtEmbedderMapToNativeWindow(int64_t engineId, int64_t viewId, double x, double y)

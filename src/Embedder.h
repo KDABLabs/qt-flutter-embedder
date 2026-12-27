@@ -19,7 +19,6 @@
 #include <memory>
 
 #include <embedder.h>
-#include "3rdparty/flutter/glfw_shell.h"
 #include "NativeWindow.h"
 
 class QOpenGLContext;
@@ -33,15 +32,12 @@ class QOffscreenSurface;
 #define QT_EMBEDDER_GL
 #endif
 
-using FlutterDesktopMessengerReferenceOwner =
-    std::unique_ptr<FlutterDesktopMessenger,
-                    decltype(&FlutterDesktopMessengerRelease)>;
-
 namespace flutter {
 class BinaryMessenger;
 class TextureRegistrar;
 }
 
+struct FlutterDesktopEngineState;
 struct FlutterDesktopTextureRegistrar;
 
 namespace KDAB {
@@ -168,8 +164,6 @@ private:
     QObject m_taskContext; // Drops the pending engine tasks when destroyed
 
     Features m_features = {};
-
-public:
-    FlutterDesktopEngineState m_state;
+    std::unique_ptr<FlutterDesktopEngineState> m_state;
 };
 }
