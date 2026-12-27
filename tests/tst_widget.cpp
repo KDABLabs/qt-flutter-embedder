@@ -45,7 +45,8 @@ struct Host : public QWidget
         before->setFocus();
         show();
         activateWindow();
-        return QTest::qWaitForWindowActive(this);
+        // qWaitForWindowActive() isn't enough, the view can still have the focus from the previous test
+        return QTest::qWaitFor([this] { return QGuiApplication::focusWindow() == windowHandle(); });
     }
 
     QLineEdit *const before;
@@ -281,7 +282,7 @@ private Q_SLOTS:
         // The button comes after the text fields
         for (int i = 0; i < 10 && ButtonApp::hasTextFocus(window()); ++i) {
             sendTab(Qt::Key_Tab);
-            QTest::qWait(100);
+            m_app.waitForFrame();
         }
         QVERIFY(!ButtonApp::hasTextFocus(window()));
         QCOMPARE(QGuiApplication::focusWindow(), &window());
@@ -525,6 +526,8 @@ private:
         m_app.resetClicks();
         ButtonApp::click(window(), ButtonApp::center(window()));
         QTRY_COMPARE(m_app.clicks(0), 1);
+        // Can come later than the click, and would undo the next setFocus()
+        QTRY_COMPARE(QGuiApplication::focusWindow(), &window());
     }
 
     /// The color of the image button_app shows on the left, as seen in the top-level
@@ -545,14 +548,15 @@ private:
         ButtonApp::sendKey(window, QEvent::KeyRelease, native, modifiers);
     }
 
-    static bool tabUntilFocused(Host &host, QWidget &target, Qt::Key key)
+    bool tabUntilFocused(Host &host, QWidget &target, Qt::Key key)
     {
-        for (int i = 0; i < 20; ++i) {
+        for (int i = 0; i < 20 && host.focusWidget() != &target; ++i) {
+            const auto keys = m_app.keys().size();
             sendTab(key);
-            if (QTest::qWaitFor([&] { return target.hasFocus() && QGuiApplication::focusWindow() == host.windowHandle(); }, 100))
-                return true;
+            if (!QTest::qWaitFor([&] { return m_app.keys().size() == keys + 2; }))
+                return false;
         }
-        return false;
+        return QTest::qWaitFor([&] { return target.hasFocus() && QGuiApplication::focusWindow() == host.windowHandle(); });
     }
 
     ButtonApp m_app;
