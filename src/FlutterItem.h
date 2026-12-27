@@ -12,10 +12,11 @@
 #pragma once
 
 #include "FlutterWindow.h"
-#include "ViewHost.h"
 
 #include <QPointer>
 #include <QQuickItem>
+
+#include <memory>
 
 namespace KDAB {
 
@@ -25,7 +26,7 @@ namespace KDAB {
 ///
 /// Embedder keeps ownership of the window. Destroying the item removes the view from Flutter,
 /// except for the main one, which Flutter can't remove. That one can be put in another item.
-class FlutterItem : public QQuickItem, private ViewHost
+class FlutterItem : public QQuickItem
 {
     Q_OBJECT
     Q_PROPERTY(KDAB::FlutterWindow *flutterWindow READ flutterWindow WRITE setFlutterWindow NOTIFY flutterWindowChanged)
@@ -62,13 +63,7 @@ protected:
     QSGNode *updatePaintNode(QSGNode *, UpdatePaintNodeData *) override;
 
 private:
-    qreal pixelRatio() const override;
-    bool isShown() const override;
-    bool isFocused() const override;
-    void setViewCursor(Qt::CursorShape) override;
-    QtEmbedderWindowPosition mapToNativeWindow(QPointF viewPosition) const override;
-    void returnKey(QKeyEvent &) override;
-    void viewTaken() override;
+    struct Host;
 
     /// Returns false if there's no window to handle it
     bool forward(QEvent *);
@@ -76,6 +71,7 @@ private:
     void handleFocusRequest();
     void handleFocusLeft(bool forward);
 
+    std::unique_ptr<Host> m_host;
     QPointer<FlutterWindow> m_flutterWindow;
     QMetaObject::Connection m_visibilityConnection;
 };
