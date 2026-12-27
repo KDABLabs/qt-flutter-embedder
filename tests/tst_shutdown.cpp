@@ -74,12 +74,10 @@ private Q_SLOTS:
 
         app->embedder().mainWindow().close();
         QTRY_VERIFY(!app->embedder().engine());
-        QEXPECT_FAIL("", "It's still available", Continue);
         QVERIFY(!FlutterDesktopMessengerIsAvailable(messenger.get()));
         replies[0](nullptr, 0);
 
         app.reset();
-        QEXPECT_FAIL("", "The reply would use the destroyed Embedder", Abort);
         QVERIFY(!FlutterDesktopMessengerIsAvailable(messenger.get()));
         replies[1](nullptr, 0);
     }

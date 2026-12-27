@@ -109,6 +109,7 @@ Embedder::~Embedder()
     QuitHandler::instance().removeEmbedder(*this);
     if (m_flutterEngine)
         shutdown();
+    m_state->messenger->SetEngine(nullptr);
 
     qDeleteAll(m_windows);
     delete m_textureGlContext;
@@ -755,10 +756,14 @@ void Embedder::runMicrotasks()
 
 void Embedder::shutdown()
 {
+    {
+        // First, as replies to Dart can come from any thread
+        const std::scoped_lock lock(m_state->messenger->GetMutex());
+        m_state->flutter_engine = nullptr;
+    }
     FlutterEngineShutdown(m_flutterEngine);
     m_flutterEngine = nullptr;
     m_shutdownPending = false;
-    m_state->flutter_engine = nullptr;
     m_textureRegistry->setEngine(nullptr);
     m_inputQueue->clear();
 }
