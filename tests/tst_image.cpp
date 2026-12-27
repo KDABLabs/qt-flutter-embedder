@@ -18,11 +18,13 @@
 using namespace KDAB;
 using Feature = Embedder::Feature;
 
-struct KDAB::TestAccess
+namespace KDAB {
+struct TestAccess
 {
     static QOpenGLContext *glContext(const Embedder &embedder) { return embedder.glContext(); }
     static QOpenGLContext *textureGlContext(const Embedder &embedder) { return embedder.textureGlContext(); }
 };
+}
 
 class TestImage : public QObject
 {

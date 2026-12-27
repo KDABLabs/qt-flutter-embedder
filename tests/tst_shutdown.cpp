@@ -14,10 +14,12 @@
 
 using namespace KDAB;
 
-struct KDAB::TestAccess
+namespace KDAB {
+struct TestAccess
 {
     static FlutterDesktopMessengerRef messenger(const Embedder &embedder) { return embedder.m_messenger.get(); }
 };
+}
 
 class TestShutdown : public QObject
 {
