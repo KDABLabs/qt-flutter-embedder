@@ -68,6 +68,10 @@ if(NOT EXISTS ${FLUTTER_ENGINE_LIBRARY})
   )
 endif()
 
+if(ENABLE_ASAN AND ENABLE_TSAN)
+  message(FATAL_ERROR "ENABLE_ASAN, which includes UBSan, and ENABLE_TSAN can't be used together")
+endif()
+
 if(ENABLE_ASAN)
   add_compile_options(-fsanitize=address -fsanitize=undefined -fno-sanitize-recover=undefined)
   add_link_options(-fsanitize=address -fsanitize=undefined)
