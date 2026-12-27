@@ -393,15 +393,7 @@ bool Embedder::runFlutter(int argc, char **argv, const std::string &project_path
 
         // Schedule for the main thread. The engine can abort if a task runs too early, which coarse timers do.
         QTimer::singleShot(delay, Qt::PreciseTimer, &embedder->m_taskContext, [embedder, task] {
-            if (!embedder->engine())
-                return;
-
-            auto result = FlutterEngineRunTask(embedder->engine(), &task);
-            if (result == kSuccess) {
-                qCDebug(qtembedder) << "post_task_callback: Ran task";
-            } else {
-                qCWarning(qtembedder) << "post_task_callback: Failed to run task: " << result;
-            }
+            embedder->runTask(task);
         });
     };
 
@@ -601,7 +593,9 @@ bool Embedder::closeWindow(FlutterWindow &window)
 
     window.m_closed = true;
     if (isLast) {
-        shutdown();
+        m_shutdownPending = m_runningTasks > 0;
+        if (!m_shutdownPending)
+            shutdown();
         return true;
     }
 
@@ -712,10 +706,30 @@ void Embedder::destroyOffscreenTarget(std::unique_ptr<OffscreenTarget> target)
         delete task;
 }
 
+void Embedder::runTask(const FlutterTask &task)
+{
+    if (!m_flutterEngine)
+        return;
+
+    ++m_runningTasks;
+    const auto result = FlutterEngineRunTask(m_flutterEngine, &task);
+    --m_runningTasks;
+
+    if (result == kSuccess) {
+        qCDebug(qtembedder) << "Ran task";
+    } else {
+        qCWarning(qtembedder) << "Failed to run task: " << result;
+    }
+
+    if (m_shutdownPending && m_runningTasks == 0)
+        shutdown();
+}
+
 void Embedder::shutdown()
 {
     FlutterEngineShutdown(m_flutterEngine);
     m_flutterEngine = nullptr;
+    m_shutdownPending = false;
     m_state->flutter_engine = nullptr;
     m_textureRegistry->setEngine(nullptr);
     m_inputQueue->clear();
