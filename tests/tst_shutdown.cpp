@@ -11,26 +11,36 @@
 
 #include "ButtonApp.h"
 
-#include <QDir>
-#include <QFile>
-
 using namespace KDAB;
 
 class TestShutdown : public QObject
 {
     Q_OBJECT
 private Q_SLOTS:
+    void destructorShutsDownEngine_data()
+    {
+        QTest::addColumn<Embedder::Features>("features");
+
+        QTest::newRow("merged-threads") << Embedder::Features();
+        QTest::newRow("separate-ui-thread") << Embedder::Features(Embedder::Feature::SeparateUiThread);
+    }
+
     // API-008
+    // API-011
     void destructorShutsDownEngine()
     {
+        QFETCH(Embedder::Features, features);
+
         auto app = std::make_unique<ButtonApp>();
-        QVERIFY(app->run({}));
+        QVERIFY(app->run(features));
         QTRY_VERIFY_WITH_TIMEOUT(app->isReady(0), 30000);
-        QVERIFY(hasUiThread());
+        QCOMPARE(ButtonApp::hasThread("io.flutter.ui"), features.testFlag(Embedder::Feature::SeparateUiThread));
+        QVERIFY(ButtonApp::hasThread("io.flutter.io"));
 
         app.reset();
 
-        QTRY_VERIFY(!hasUiThread()); // Joined threads stay in /proc for a moment
+        // Joined threads stay in /proc for a moment
+        QTRY_VERIFY(!ButtonApp::hasThread("io.flutter.ui") && !ButtonApp::hasThread("io.flutter.io"));
 
         // Tasks the engine had posted must not run anymore
         QTest::qWait(100);
@@ -42,17 +52,6 @@ private Q_SLOTS:
         Embedder first;
         Embedder second;
         QVERIFY(first.mainWindow().id() == 0 && second.mainWindow().id() == 0);
-    }
-
-private:
-    static bool hasUiThread()
-    {
-        const QDir tasks("/proc/self/task");
-        const QStringList ids = tasks.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
-        return std::any_of(ids.cbegin(), ids.cend(), [&tasks](const QString &id) {
-            QFile comm(tasks.filePath(id + "/comm"));
-            return comm.open(QIODevice::ReadOnly) && comm.readAll().trimmed() == "io.flutter.ui";
-        });
     }
 };
 

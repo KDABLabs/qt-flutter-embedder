@@ -370,9 +370,17 @@ bool Embedder::runFlutter(int argc, char **argv, const std::string &project_path
     };
 
     FlutterViewFocusChangeRequestCallback viewFocusCallback = [](const FlutterViewFocusChangeRequest *request, void *user_data) {
-        auto window = reinterpret_cast<Embedder *>(user_data)->windowForId(request->view_id);
-        if (window && request->state == kFocused)
-            window->handleFocusRequest(request->direction);
+        if (request->state != kFocused)
+            return;
+
+        auto embedder = reinterpret_cast<Embedder *>(user_data);
+        const auto handleRequest = [embedder, viewId = request->view_id, direction = request->direction] {
+            if (auto window = embedder->windowForId(viewId))
+                window->handleFocusRequest(direction);
+        };
+
+        // Queued, as Flutter ignores focus events sent while it's still making the request
+        QMetaObject::invokeMethod(&embedder->m_taskContext, handleRequest, Qt::QueuedConnection);
     };
 
     FlutterTaskRunnerDescription platformTaskRunner = {};
@@ -402,6 +410,8 @@ bool Embedder::runFlutter(int argc, char **argv, const std::string &project_path
     FlutterCustomTaskRunners customTaskRunners = {};
     customTaskRunners.struct_size = sizeof(FlutterCustomTaskRunners);
     customTaskRunners.platform_task_runner = &platformTaskRunner;
+    if (!(m_features & Feature::SeparateUiThread))
+        customTaskRunners.ui_task_runner = &platformTaskRunner;
 
     FlutterProjectArgs args = {
         .struct_size = sizeof(FlutterProjectArgs),
@@ -547,11 +557,13 @@ FlutterWindow *Embedder::addWindow()
         if (result->added) {
             auto window = reinterpret_cast<FlutterWindow *>(result->user_data);
 
-            // re-thread
-            QMetaObject::invokeMethod(window, [window] {
+            const auto show = [window] {
                 if (!(window->m_embedder.m_features & (Features(Feature::Embedded) | Feature::Offscreen)))
                     window->show();
-            });
+            };
+
+            // Not before addWindow() returns, and in the main thread
+            QMetaObject::invokeMethod(window, show, Qt::QueuedConnection);
 
         } else {
             qCWarning(qtembedder) << "Embedder: Could not add view!";
@@ -723,6 +735,22 @@ void Embedder::runTask(const FlutterTask &task)
 
     if (m_shutdownPending && m_runningTasks == 0)
         shutdown();
+}
+
+void Embedder::runMicrotasks()
+{
+    if (m_features & Feature::SeparateUiThread)
+        return;
+
+    // The UI thread's callback comes before the platform's, and the microtasks run in between
+    const auto resumeInput = [](FlutterNativeThreadType type, void *queue) {
+        if (type == kFlutterNativeThreadTypePlatform)
+            static_cast<InputQueue *>(queue)->resume();
+    };
+
+    m_inputQueue->hold();
+    if (FlutterEnginePostCallbackOnAllNativeThreads(m_flutterEngine, resumeInput, m_inputQueue.get()) != kSuccess)
+        m_inputQueue->resume();
 }
 
 void Embedder::shutdown()

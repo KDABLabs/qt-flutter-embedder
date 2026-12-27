@@ -348,6 +348,7 @@ private Q_SLOTS:
         ButtonApp::click(*secondary, ButtonApp::center(*secondary));
         QTRY_COMPARE(QGuiApplication::focusWindow(), secondary);
         QTRY_COMPARE(m_app.clicks(id), 1);
+        QTRY_VERIFY(!m_app.viewFocus().isEmpty() && m_app.viewFocus().last() == QString::number(id) + " focused undefined");
 
         // It's in the first view
         m_app.requestTextFocus();

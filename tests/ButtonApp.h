@@ -20,6 +20,8 @@
 #include <flutter/standard_method_codec.h>
 
 #include <QApplication>
+#include <QDir>
+#include <QFile>
 #include <QHash>
 #include <QInputMethodQueryEvent>
 #include <QJsonArray>
@@ -31,6 +33,7 @@
 #include <QTimer>
 #include <qpa/qwindowsysteminterface.h>
 
+#include <algorithm>
 #include <chrono>
 #include <functional>
 #include <memory>
@@ -91,6 +94,8 @@ public:
 
     bool run(KDAB::Embedder::Features features)
     {
+        if (qEnvironmentVariableIsSet("SEPARATE_UI_THREAD"))
+            features |= KDAB::Embedder::Feature::SeparateUiThread;
         m_embedder = std::make_unique<KDAB::Embedder>(features);
         if (beforeRun)
             beforeRun(*m_embedder);
@@ -225,6 +230,13 @@ public:
     void requestTextFocus()
     {
         invokeAndWait("focusTextField", {});
+    }
+
+    /// The size of the view in Dart, in physical pixels
+    QSize viewSize(FlutterViewId view)
+    {
+        const QJsonValue size = invokeAndWait("viewSize", {}, qint64(view));
+        return { size[0].toInt(), size[1].toInt() };
     }
 
     /// Waits until the framework built a frame, which isn't necessarily shown yet
@@ -437,6 +449,17 @@ public:
                                                        key.text, autoRepeat);
         // QTest doesn't use the queue, so its clicks would overtake the key
         QWindowSystemInterface::flushWindowSystemEvents();
+    }
+
+    /// Whether the process has a thread with this name
+    static bool hasThread(const QByteArray &name)
+    {
+        const QDir tasks("/proc/self/task");
+        const QStringList ids = tasks.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+        return std::any_of(ids.cbegin(), ids.cend(), [&](const QString &id) {
+            QFile comm(tasks.filePath(id + "/comm"));
+            return comm.open(QIODevice::ReadOnly) && comm.readAll().trimmed() == name;
+        });
     }
 
     static QPoint center(const QWindow &window)

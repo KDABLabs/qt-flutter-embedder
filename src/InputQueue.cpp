@@ -23,24 +23,25 @@ void InputQueue::enqueue(std::function<void()> send)
 
 void InputQueue::hold()
 {
-    m_held = true;
+    ++m_holds;
 }
 
 void InputQueue::resume()
 {
-    m_held = false;
+    if (m_holds > 0) // Can be called after clear()
+        --m_holds;
     sendPending();
 }
 
 void InputQueue::clear()
 {
     m_pending.clear();
-    m_held = false;
+    m_holds = 0;
 }
 
 void InputQueue::sendPending()
 {
-    while (!m_held && !m_pending.isEmpty()) {
+    while (m_holds == 0 && !m_pending.isEmpty()) {
         const auto send = m_pending.dequeue();
         send();
     }

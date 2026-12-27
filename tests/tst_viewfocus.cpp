@@ -63,6 +63,34 @@ private Q_SLOTS:
         QTRY_VERIFY(m_app.text(Field::Single).text.contains('b'));
     }
 
+    // INPUT-007
+    // WIN-008
+    void keyRightAfterSwitching()
+    {
+        FlutterWindow *secondary = addWindow();
+        QVERIFY(secondary);
+        QVERIFY(ButtonApp::focusField(*secondary, Field::Single));
+        type(*secondary, "cd");
+        QTRY_COMPARE(m_app.text(Field::Single, secondary->id()).text, "cd");
+
+        window().requestActivate();
+        QTRY_VERIFY(ButtonApp::hasTextFocus(window()));
+        type(window(), "z");
+        QTRY_VERIFY(m_app.text(Field::Single).text.contains('z'));
+        const QString text = m_app.text(Field::Single).text;
+
+        // Without going through the event loop in between, as if Qt was busy
+        QWindowSystemInterface::handleFocusWindowChanged<QWindowSystemInterface::SynchronousDelivery>(secondary);
+        const ButtonApp::NativeKey backspace { Qt::Key_Backspace, 0x16, 0xff08, "\b" };
+        ButtonApp::sendKey(*secondary, QEvent::KeyPress, backspace);
+        ButtonApp::sendKey(*secondary, QEvent::KeyRelease, backspace);
+
+        // Flutter selects all the text when the field gets the focus
+        QTRY_COMPARE(m_app.text(Field::Single, secondary->id()).text, "");
+        QCOMPARE(m_app.text(Field::Single).text, text);
+        secondary->requestActivate();
+    }
+
     // WIN-008
     void requestedByFlutter()
     {

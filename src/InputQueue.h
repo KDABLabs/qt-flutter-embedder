@@ -25,7 +25,7 @@ public:
     /// Sends the event now, unless there are others waiting
     void enqueue(std::function<void()> send);
 
-    /// Makes the next events wait until resume() is called
+    /// Makes the next events wait until resume() is called as many times
     void hold();
     void resume();
 
@@ -35,6 +35,6 @@ private:
     void sendPending();
 
     QQueue<std::function<void()>> m_pending;
-    bool m_held = false;
+    int m_holds = 0;
 };
 }

@@ -52,7 +52,8 @@ public:
         GL = 8, /// Explicitly request GL instead of the default
         Impeller = 64,
         Embedded = 128, /// The windows start hidden, to be shown by a FlutterWidget
-        Offscreen = 256 /// The views are rendered to textures, to be shown by a FlutterItem
+        Offscreen = 256, /// The views are rendered to textures, to be shown by a FlutterItem
+        SeparateUiThread = 512 /// Runs Dart in its own thread instead of Qt's main one, so that slow Dart code doesn't block Qt
     };
     Q_DECLARE_FLAGS(Features, Feature)
 
@@ -132,6 +133,9 @@ private:
     void runTask(const FlutterTask &);
     void shutdown();
     void updateLifecycleState();
+    /// With merged threads the engine doesn't run Dart's microtasks after some calls, only after its next task.
+    /// Runs one, and makes the input wait for it.
+    void runMicrotasks();
     void createGLContexts();
 
     QOpenGLContext *m_glContext = nullptr;

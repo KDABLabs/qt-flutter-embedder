@@ -38,3 +38,6 @@ Features are tracked in [TRACEABILITY.md](TRACEABILITY.md).
 - The engine can draw a view after calling `remove_view_callback`, which should be the last use: if two
   frames are queued, `Rasterizer::Draw` posts the task for the second one after the task that removes the
   view. The view is then drawn again whenever only a texture changes (`Rasterizer::DrawLastLayerTrees`).
+- With merged threads the engine doesn't run Dart's microtasks after `FlutterEngineSendViewFocusEvent`, only after
+  its next task: `Shell::OnPlatformViewSendViewFocusEvent` uses `RunNowOrPostTask` instead of `RunNowAndFlushMessages`.
+  Keys typed meanwhile would go to the previous view, so `Embedder::runMicrotasks()` posts a task.
