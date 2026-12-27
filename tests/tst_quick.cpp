@@ -46,7 +46,13 @@ Window {
         anchors.fill: parent
         Keys.onPressed: event => { if (event.key === Qt.Key_F5) ++root.unusedKeys }
 
-        TextInput { id: before; width: parent.width; height: 30; activeFocusOnTab: true; focus: true }
+        TextInput {
+            id: before
+            width: parent.width; height: 30
+            activeFocusOnTab: true; focus: true
+            // Otherwise a click reads a QElapsedTimer that wasn't started, which UBSan reports inside Qt
+            selectByMouse: false
+        }
         FlutterItem {
             id: flutter
             y: 30; width: parent.width; height: parent.height - 60
