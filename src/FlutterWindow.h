@@ -35,33 +35,11 @@ class FlutterWindow : public QWindow
 {
     Q_OBJECT
 public:
-    explicit FlutterWindow(Embedder &);
     ~FlutterWindow() override;
 
     /// Returns the window id inside Flutter
     /// ids are sequential, the first window has id 0
     FlutterViewId id() const;
-
-    /// Returns the OpenGL context
-    QOpenGLContext *glContext() const;
-
-    /// Convenience method to make the window's GL context current.
-    /// Uses an offscreen surface while the window doesn't have one.
-    bool makeCurrent();
-
-    /// Does nothing while the window doesn't have a surface.
-    /// Called from the raster thread.
-    void swapBuffers();
-
-    /// Where the view is rendered with Feature::Offscreen, nullptr otherwise
-    OffscreenTarget *offscreenTarget() const;
-
-    /// These are the host's if the view is offscreen
-    qreal viewPixelRatio() const;
-    bool isViewShown() const;
-    bool isViewFocused() const;
-    void setViewCursor(Qt::CursorShape);
-    QtEmbedderWindowPosition mapToNativeWindow(QPointF viewPosition) const;
 
 Q_SIGNALS:
     /// Tab or backtab was pressed in the last or first Flutter widget. Only happens in routes using
@@ -72,7 +50,7 @@ Q_SIGNALS:
     /// Activate the window to accept it.
     void focusRequested();
 
-    /// There's a new frame in offscreenTarget()
+    /// There's a new frame. Only with Feature::Offscreen.
     void frameReady();
 
 protected:
@@ -103,9 +81,35 @@ protected:
     void closeEvent(QCloseEvent *ev) override;
 
 private:
+    friend QtEmbedderWindowPosition(::QtEmbedderMapToNativeWindow)(int64_t, int64_t, double, double);
     friend class Embedder;
     friend class FlutterWidget;
     friend class FlutterItem;
+    friend class PointerInput;
+
+    /// Use Embedder::addWindow()
+    explicit FlutterWindow(Embedder &);
+
+    /// Returns the OpenGL context
+    QOpenGLContext *glContext() const;
+
+    /// Convenience method to make the window's GL context current.
+    /// Uses an offscreen surface while the window doesn't have one.
+    bool makeCurrent();
+
+    /// Does nothing while the window doesn't have a surface.
+    /// Called from the raster thread.
+    void swapBuffers();
+
+    /// Where the view is rendered with Feature::Offscreen, nullptr otherwise
+    OffscreenTarget *offscreenTarget() const;
+
+    /// These are the host's if the view is offscreen
+    qreal viewPixelRatio() const;
+    bool isViewShown() const;
+    bool isViewFocused() const;
+    void setViewCursor(Qt::CursorShape);
+    QtEmbedderWindowPosition mapToNativeWindow(QPointF viewPosition) const;
 
     /// Takes the window back from its container, which would otherwise delete it
     void detach();

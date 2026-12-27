@@ -25,13 +25,6 @@ class QOpenGLContext;
 class QSurfaceFormat;
 class QOffscreenSurface;
 
-#ifdef Q_OS_LINUX
-// TODO: Don't link to GL directly
-#define QT_EMBEDDER_LINKS_TO_GL
-
-#define QT_EMBEDDER_GL
-#endif
-
 namespace flutter {
 class BinaryMessenger;
 class TextureRegistrar;
@@ -78,20 +71,8 @@ public:
     /// Only for the main thread.
     FlutterWindow *windowForId(FlutterViewId) const;
 
-    /// Returns the OpenGL context
-    QOpenGLContext *glContext() const;
-
-    /// Returns the OpenGL context for async texture uploads, nullptr if not supported
-    QOpenGLContext *textureGlContext() const;
-
-    /// The surface associated with textureGlContext() const;
-    QOffscreenSurface *offscreenSurfaceForTextureUploads() const;
-
     /// Adds a new window
     FlutterWindow *addWindow();
-
-    /// Prints OpenGL format, for debug purposes
-    void dumpGLInfo(bool printExtensions = false);
 
     /// Returns whether this embedder supports multi-window
     bool isMultiWindowMode() const;
@@ -114,13 +95,27 @@ public:
     /// For code written against Flutter's C++ API. ExternalTexture is simpler, and also supports GL textures.
     flutter::TextureRegistrar *textureRegistrar() const;
 
-    std::shared_ptr<TextureRegistry> textureRegistry() const;
-
 private:
     friend QtEmbedderWindowPosition(::QtEmbedderMapToNativeWindow)(int64_t, int64_t, double, double);
+    friend class ExternalTexture;
     friend class FlutterWindow;
     friend class PointerInput;
     friend class QuitHandler;
+    friend struct TestAccess; // For the tests
+
+    /// Returns the OpenGL context
+    QOpenGLContext *glContext() const;
+
+    /// Returns the OpenGL context for async texture uploads, nullptr if not supported
+    QOpenGLContext *textureGlContext() const;
+
+    /// The surface associated with textureGlContext() const;
+    QOffscreenSurface *offscreenSurfaceForTextureUploads() const;
+
+    /// Prints OpenGL format, for debug purposes
+    void dumpGLInfo(bool printExtensions = false);
+
+    std::shared_ptr<TextureRegistry> textureRegistry() const;
 
     /// The current time for Flutter's events, in microseconds
     static size_t timestamp();
