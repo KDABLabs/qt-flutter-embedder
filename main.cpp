@@ -100,6 +100,7 @@ int main(int argc, char **argv)
     QCommandLineOption useGLopt = { { "g", "gl" }, "Explicitly request GL instead of the default" };
     QCommandLineOption useImpellerOpt = { { "i", "enable-impeller" }, "Enable Impeller rendering backend" };
 
+    QCommandLineOption separateUiThreadOpt = { { "t", "separate-ui-thread" }, "Run Dart in its own thread instead of Qt's main one" };
     QCommandLineOption useWidgetsOpt = { { "w", "widgets" }, "Show Flutter inside a QWidget UI" };
     QCommandLineOption useQuickOpt = { { "q", "quick" }, "Show Flutter inside a QtQuick UI" };
 
@@ -109,6 +110,7 @@ int main(int argc, char **argv)
     parser.addOption(useGLESopt);
     parser.addOption(useGLopt);
     parser.addOption(useImpellerOpt);
+    parser.addOption(separateUiThreadOpt);
     parser.addPositionalArgument("project", "the root of the flutter project directory");
     parser.addHelpOption();
     parser.process(app);
@@ -139,6 +141,9 @@ int main(int argc, char **argv)
 
     if (parser.isSet(useImpellerOpt))
         features |= Embedder::Feature::Impeller;
+
+    if (parser.isSet(separateUiThreadOpt))
+        features |= Embedder::Feature::SeparateUiThread;
 
     Embedder embedder(features);
 #ifdef DEVELOPER_BUILD

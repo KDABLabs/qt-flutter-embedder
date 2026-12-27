@@ -95,6 +95,12 @@ Link to `KDAB::QtFlutterEmbedderQuick`. It needs the same setup as QWidget, and 
 
 Flutter is rendered to a texture, so the item can be overlapped, clipped, transformed or translucent.
 
+## Threads
+
+Dart runs in Qt's main thread, like in Flutter's own embedders, so C++ called through `dart:ffi` can use Qt's UI classes directly. This also means that slow Dart code freezes Qt's UI, and slow Qt code freezes Flutter's.
+
+Use `Embedder::Feature::SeparateUiThread` to give Dart its own thread.
+
 ## Showing Qt content inside Flutter
 
 `ExternalTexture` shows images or GL textures made in C++ in Flutter's `Texture` widget:

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:ffi';
+import 'dart:io' show sleep;
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
@@ -74,6 +75,19 @@ class _ButtonAppState extends State<ButtonApp> with WidgetsBindingObserver {
       final at = _mapToNativeWindow(ui.PlatformDispatcher.instance.engineId!,
           view, x.toDouble(), y.toDouble());
       return jsonEncode([at.window, at.x, at.y]);
+    }
+
+    if (call.method == 'viewSize') {
+      final [_, id as String] = call.arguments as List<Object?>;
+      final size =
+          ui.PlatformDispatcher.instance.view(id: int.parse(id))!.physicalSize;
+      return jsonEncode([size.width, size.height]);
+    }
+
+    if (call.method == 'sleep') {
+      final [_, ms as String] = call.arguments as List<Object?>;
+      sleep(Duration(milliseconds: int.parse(ms)));
+      return 'null';
     }
 
     if (call.method == 'showTexture') {

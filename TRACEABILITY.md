@@ -9,7 +9,7 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | ID | Feature | Status | Notes | Tests |
 |---|---|---|---|---|
 | WIN-001 | The app runs in the main window | done | - | `tests/tst_buttonclick.cpp` |
-| WIN-002 | Window resizes reach Flutter | done | - | `tests/tst_buttonclick.cpp` |
+| WIN-002 | Window resizes reach Flutter | done | - | `tests/tst_buttonclick.cpp`, `tests/tst_threading.cpp` |
 | WIN-003 | Open secondary windows (multi-window) | done | - | `tests/tst_closewindow.cpp` |
 | WIN-004 | Closing a window leaves the others running | done | - | `tests/tst_closewindow.cpp` |
 | WIN-005 | Closing the last window shuts down the engine | done | The app can veto it, see DESK-001 | `tests/tst_closewindow.cpp`, `tests/tst_platform.cpp` |
@@ -27,7 +27,7 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | INPUT-004 | Scroll wheel and trackpad, with pinch and rotation | done | On X11 trackpads scroll like a wheel, as Qt has no phases there. Not tested with a real trackpad | `tests/tst_pointer.cpp` |
 | INPUT-005 | Pointer enter and leave | done | - | `tests/tst_pointer.cpp` |
 | INPUT-006 | Touch and stylus | todo | - | - |
-| INPUT-007 | Keyboard | done | Only has key tables for Linux | `tests/tst_keyboard.cpp`, `tests/tst_pointer.cpp` |
+| INPUT-007 | Keyboard | done | Only has key tables for Linux | `tests/tst_keyboard.cpp`, `tests/tst_pointer.cpp`, `tests/tst_viewfocus.cpp` |
 | INPUT-008 | Text input and IME (`flutter/textinput`) | done | Real input methods are INPUT-012 to INPUT-014 | `tests/tst_textinput.cpp` |
 | INPUT-009 | Double click | done | - | `tests/tst_buttonclick.cpp` |
 | INPUT-010 | Pointer timestamps use the engine clock | done | `FlutterEngineGetCurrentTime` | `tests/tst_buttonclick.cpp` |
@@ -69,7 +69,7 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 
 | ID | Feature | Status | Notes | Tests |
 |---|---|---|---|---|
-| API-001 | Platform channels, Dart calling C++ | done | - | `tests/tst_buttonclick.cpp` |
+| API-001 | Platform channels, Dart calling C++ | done | - | `tests/tst_buttonclick.cpp`, `tests/tst_threading.cpp` |
 | API-002 | Platform channels, C++ calling Dart | partial | Sending is implemented, needs verifying and documenting | - |
 | API-003 | Plugin registration | todo | - | - |
 | API-004 | Platform views | todo | - | - |
@@ -79,6 +79,7 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 | API-008 | Destroying `Embedder` shuts down the engine | done | - | `tests/tst_shutdown.cpp` |
 | API-009 | Several `Embedder`s in one process | done | - | `tests/tst_shutdown.cpp` |
 | API-010 | Dart finds the native window of a view | done | `QtEmbedderMapToNativeWindow()`, called through `dart:ffi` | `tests/tst_nativewindow.cpp` |
+| API-011 | Dart runs in Qt's main thread, or in its own | done | `Feature::SeparateUiThread` for its own. Some suites run with both | `tests/tst_threading.cpp`, `tests/tst_shutdown.cpp` |
 
 ## Build, platforms and CI
 

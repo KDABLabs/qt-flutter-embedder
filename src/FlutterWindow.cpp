@@ -528,6 +528,8 @@ void FlutterWindow::sendViewFocus(FlutterViewFocusState state, FlutterViewFocusD
     event.direction = direction;
     if (FlutterEngineSendViewFocusEvent(m_embedder.engine(), &event) != kSuccess)
         qWarning() << "FlutterWindow: Failed to send view focus event";
+
+    m_embedder.runMicrotasks();
 }
 
 void FlutterWindow::handleFocusRequest(FlutterViewFocusDirection direction)
