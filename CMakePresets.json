@@ -18,11 +18,11 @@
       }
     },
     {
-      "name": "base-gcc14",
+      "name": "base-gcc",
       "inherits": "base",
       "environment": {
-        "CXX": "g++-14",
-        "CC": "gcc-14"
+        "CXX": "g++",
+        "CC": "gcc"
       }
     },
     {
@@ -34,8 +34,8 @@
       }
     },
     {
-      "name": "dev-gcc14",
-      "inherits": ["base-gcc14", "dev"]
+      "name": "dev-gcc",
+      "inherits": ["base-gcc", "dev"]
     },
     {
       "name": "dev-engine",
@@ -45,8 +45,8 @@
       }
     },
     {
-      "name": "dev-engine-gcc14",
-      "inherits": ["base-gcc14", "dev-engine"]
+      "name": "dev-engine-gcc",
+      "inherits": ["base-gcc", "dev-engine"]
     },
     {
       "name": "dev-asan",
@@ -56,8 +56,8 @@
       }
     },
     {
-      "name": "dev-asan-gcc14",
-      "inherits": ["base-gcc14", "dev-asan"]
+      "name": "dev-asan-gcc",
+      "inherits": ["base-gcc", "dev-asan"]
     },
     {
       "name": "dev-tsan",
@@ -89,8 +89,8 @@
       }
     },
     {
-      "name": "rel-gcc14",
-      "inherits": ["base-gcc14", "rel"]
+      "name": "rel-gcc",
+      "inherits": ["base-gcc", "rel"]
     }
   ]
 }

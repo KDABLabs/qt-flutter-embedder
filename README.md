@@ -174,10 +174,6 @@ flutter build bundle --debug --target-platform=linux-x64
 LD_LIBRARY_PATH=build/flutter_assets/native_assets/linux qtembedder -e .
 ```
 
-## Troubleshooting
-
-- On Archlinux, use the gcc14 presets, gcc15 is not supported yet.
-
 ## Licensing
 
 Licensed as GPL-3, feel free to contact us for other licensing options.
