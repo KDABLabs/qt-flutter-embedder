@@ -69,8 +69,8 @@ Status is `done`, `partial` or `todo`. A `done` feature with `-` under Tests is 
 
 | ID | Feature | Status | Notes | Tests |
 |---|---|---|---|---|
-| API-001 | Platform channels, Dart calling C++ | done | - | `tests/tst_buttonclick.cpp`, `tests/tst_threading.cpp` |
-| API-002 | Platform channels, C++ calling Dart | partial | Sending is implemented, needs verifying and documenting | - |
+| API-001 | Platform channels, Dart calling C++ | done | - | `tests/tst_buttonclick.cpp`, `tests/tst_threading.cpp`, `tests/tst_channels.cpp` |
+| API-002 | Platform channels, C++ calling Dart | done | Method and event channels | `tests/tst_channels.cpp` |
 | API-003 | Plugin registration | todo | - | - |
 | API-004 | Platform views | todo | - | - |
 | API-005 | QWidget integration | done | `FlutterWidget`. Tab only leaves Flutter in routes using `TraversalEdgeBehavior.leaveFlutterView`. Flutter can't take the focus from other widgets, call `setFocus()` on the `FlutterWidget` for that. Only tested on X11 | `tests/tst_widget.cpp` |
