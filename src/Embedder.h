@@ -50,8 +50,6 @@ public:
         MultiWindow = 1,
         GLES = 4, /// Explicitly request GLES instead of the default
         GL = 8, /// Explicitly request GL instead of the default
-        Metal = 16, /// Metal. Only available on macOS
-        Vulkan = 32,
         Impeller = 64,
         Embedded = 128, /// The windows start hidden, to be shown by a FlutterWidget
         Offscreen = 256 /// The views are rendered to textures, to be shown by a FlutterItem
