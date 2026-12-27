@@ -42,3 +42,5 @@ Features are tracked in [TRACEABILITY.md](TRACEABILITY.md).
 - With merged threads the engine doesn't run Dart's microtasks after `FlutterEngineSendViewFocusEvent`, only after
   its next task: `Shell::OnPlatformViewSendViewFocusEvent` uses `RunNowOrPostTask` instead of `RunNowAndFlushMessages`.
   Keys typed meanwhile would go to the previous view, so `Embedder::runMicrotasks()` posts a task.
+- If C++ called by a click moves the focus to another widget before X11 has given it to Flutter's window, Flutter's
+  window takes it back. Any `QWindow` in a `QWidget::createWindowContainer()` does the same.
