@@ -45,3 +45,5 @@ Features are tracked in [TRACEABILITY.md](TRACEABILITY.md).
   Keys typed meanwhile would go to the previous view, so `Embedder::runMicrotasks()` posts a task.
 - If C++ called by a click moves the focus to another widget before X11 has given it to Flutter's window, Flutter's
   window takes it back. Any `QWindow` in a `QWidget::createWindowContainer()` does the same.
+- `encodable_value.h` doesn't compile as C++20 with GCC 15: `EncodableValue` only has `operator<=>`, so its other
+  comparisons use `std::variant`'s, whose constraints recurse. `EncodableValueWorkaround.h` declares them before it.

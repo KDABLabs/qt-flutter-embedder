@@ -9,6 +9,7 @@
 cmake_minimum_required(VERSION 3.21)
 project(install_consumer LANGUAGES CXX)
 
+set(CMAKE_CXX_STANDARD 20) # EncodableValueWorkaround.h isn't needed by C++17
 set(CMAKE_INSTALL_RPATH "$ORIGIN/../lib")
 set(CMAKE_INSTALL_RPATH_USE_LINK_PATH ON) # To find Qt
 

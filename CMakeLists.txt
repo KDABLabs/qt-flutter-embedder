@@ -104,6 +104,11 @@ target_include_directories(
          "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/flutter/engine/src>"
          "$<INSTALL_INTERFACE:${INSTALL_HEADERS_DIR}>")
 
+set(WORKAROUND_HEADER
+    "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>$<INSTALL_INTERFACE:$<INSTALL_PREFIX>/${INSTALL_HEADERS_DIR}/QtFlutterEmbedder>/EncodableValueWorkaround.h")
+target_compile_options(flutter_common_client_wrapper
+                       PUBLIC "$<$<COMPILE_LANG_AND_ID:CXX,GNU>:SHELL:-include \"${WORKAROUND_HEADER}\">")
+
 # Imported targets can't be exported, so the installed one is created by cmake/QtFlutterEmbedderConfig.cmake.in
 add_library(KDAB::FlutterEngine SHARED IMPORTED)
 set_target_properties(KDAB::FlutterEngine PROPERTIES IMPORTED_LOCATION "${FLUTTER_ENGINE_LIBRARY}")
@@ -188,7 +193,7 @@ install(TARGETS qtembedder_quick EXPORT QtFlutterEmbedderQuickTargets
 install(PROGRAMS "${FLUTTER_ENGINE_LIBRARY}" DESTINATION ${CMAKE_INSTALL_LIBDIR})
 install(FILES ${ICUDTL} DESTINATION ${INSTALL_DATA_DIR})
 
-install(FILES src/Embedder.h src/ExternalTexture.h src/FlutterItem.h src/FlutterWidget.h
+install(FILES src/Embedder.h src/EncodableValueWorkaround.h src/ExternalTexture.h src/FlutterItem.h src/FlutterWidget.h
               src/FlutterWindow.h src/NativeWindow.h
         DESTINATION ${INSTALL_HEADERS_DIR}/QtFlutterEmbedder)
 install(FILES "${FLUTTER_PLATFORM_DIR}/embedder/embedder.h" DESTINATION ${INSTALL_HEADERS_DIR})
