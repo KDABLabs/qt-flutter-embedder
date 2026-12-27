@@ -98,9 +98,8 @@ add_library(KDAB::FlutterEngine SHARED IMPORTED)
 set_target_properties(KDAB::FlutterEngine PROPERTIES IMPORTED_LOCATION "${FLUTTER_ENGINE_LIBRARY}")
 
 add_library(qtembedder_core STATIC src/Embedder.cpp src/FlutterWindow.cpp src/FlutterWidget.cpp src/TextInput.cpp src/PointerInput.cpp src/InputQueue.cpp src/QuitHandler.cpp
-                                   src/PlatformChannel.cpp src/OffscreenTarget.cpp
+                                   src/PlatformChannel.cpp src/DesktopMessenger.cpp src/OffscreenTarget.cpp
                                    src/TextureRegistry.cpp src/ExternalTexture.cpp
-                                   src/3rdparty/flutter/glfw_shell.cpp
                                    src/3rdparty/flutter/key_mapping.cpp)
 
 add_library(KDAB::QtFlutterEmbedder ALIAS qtembedder_core)

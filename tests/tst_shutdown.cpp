@@ -9,14 +9,14 @@
   Contact KDAB at <info@kdab.com> for commercial licensing options.
 */
 
-#include "3rdparty/flutter/glfw_shell.h"
 #include "ButtonApp.h"
+#include "DesktopMessenger.h"
 
 using namespace KDAB;
 
 struct KDAB::TestAccess
 {
-    static FlutterDesktopMessengerRef messenger(const Embedder &embedder) { return embedder.m_state->messenger.get(); }
+    static FlutterDesktopMessengerRef messenger(const Embedder &embedder) { return embedder.m_messenger.get(); }
 };
 
 class TestShutdown : public QObject
