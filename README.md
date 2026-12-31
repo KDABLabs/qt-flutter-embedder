@@ -176,4 +176,4 @@ LD_LIBRARY_PATH=build/flutter_assets/native_assets/linux qtembedder -e .
 
 ## Licensing
 
-Licensed as GPL-3, feel free to contact us for other licensing options.
+Licensed under the [MIT license](LICENSE), feel free to contact us for other licensing options.

@@ -2,8 +2,9 @@
 #
 # SPDX-FileCopyrightText: 2024 Klarälvdalens Datakonsult AB, a KDAB Group
 # company <info@kdab.com> Author: Sérgio Martins <sergio.martins@kdab.com>
-# SPDX-License-Identifier: GPL-3.0-only Contact KDAB at <info@kdab.com> for
-# commercial licensing options.
+# SPDX-License-Identifier: MIT
+#
+# Contact KDAB at <info@kdab.com> for commercial licensing options.
 
 cmake_minimum_required(VERSION 3.21)
 project(QtFlutterEmbedder)
